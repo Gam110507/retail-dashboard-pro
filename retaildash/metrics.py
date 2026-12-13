@@ -10,16 +10,27 @@ import pandas as pd
 
 # ---------------------------------------------------------------- พื้นฐาน
 
-def filter_period(df: pd.DataFrame, start, end, channels: list[str] | None = None,
-                  categories: list[str] | None = None) -> pd.DataFrame:
-    start_ts = pd.Timestamp(start).normalize()
-    end_ts = pd.Timestamp(end).normalize() + pd.Timedelta(days=1)   # รวมบิลช่วงเย็นของวันสุดท้ายด้วย
-    out = df[(df["order_date"] >= start_ts) & (df["order_date"] < end_ts)]
+def filter_entities(df: pd.DataFrame, channels: list[str] | None = None,
+                    categories: list[str] | None = None) -> pd.DataFrame:
+    """กรองเฉพาะช่องทางและหมวด ไม่ตัดช่วงวัน
+
+    แยกออกมาเพื่อให้การเทียบย้อนหลัง (ช่วงก่อนหน้า เดือนก่อน ปีก่อน) ใช้ตัวกรองชุดเดียวกับ
+    ตัวเลขที่เห็นอยู่ ไม่งั้นจะเอา "ทั้งร้านเมื่อก่อน" ไปเทียบกับ "บางช่องทางตอนนี้" ซึ่งผิด
+    """
+    out = df
     if channels:
         out = out[out["channel"].isin(channels)]
     if categories:
         out = out[out["category"].isin(categories)]
     return out
+
+
+def filter_period(df: pd.DataFrame, start, end, channels: list[str] | None = None,
+                  categories: list[str] | None = None) -> pd.DataFrame:
+    start_ts = pd.Timestamp(start).normalize()
+    end_ts = pd.Timestamp(end).normalize() + pd.Timedelta(days=1)   # รวมบิลช่วงเย็นของวันสุดท้ายด้วย
+    out = df[(df["order_date"] >= start_ts) & (df["order_date"] < end_ts)]
+    return filter_entities(out, channels, categories)
 
 
 def daily_revenue(df: pd.DataFrame) -> pd.Series:
@@ -124,14 +135,27 @@ def by_weekday(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def by_month(df: pd.DataFrame) -> pd.DataFrame:
-    """ยอดรายเดือน พร้อมเปอร์เซ็นต์เทียบเดือนก่อน (MoM) และเดือนเดียวกันปีก่อน (YoY)"""
+    """ยอดรายเดือน พร้อมเปอร์เซ็นต์เทียบเดือนก่อน (MoM) และเดือนเดียวกันปีก่อน (YoY)
+
+    เดือนสุดท้ายที่ยังไม่จบจะถูกเทียบแบบ "วันเท่ากัน" กับเดือนก่อนและปีก่อน
+    ถ้าเอายอดครึ่งเดือนไปเทียบเดือนเต็ม จะขึ้นว่ายอดตกฮวบทุกเดือนทั้งที่ยอดอาจกำลังขึ้น
+    คอลัมน์ `partial` บอกว่าแถวนั้นเป็นเดือนที่ยังไม่จบ
+    """
     if df.empty:
-        return pd.DataFrame(columns=["month", "revenue", "mom", "yoy"])
+        return pd.DataFrame(columns=["month", "revenue", "mom", "yoy", "partial"])
     g = (df.groupby(df["order_date"].dt.to_period("M"))["revenue"].sum()
            .rename("revenue").reset_index())
     g.columns = ["month", "revenue"]
     g["mom"] = g["revenue"].pct_change()
     g["yoy"] = g["revenue"].pct_change(12)
+    g["partial"] = False
+
+    mtd = mtd_compare(df)
+    if mtd and mtd.get("is_partial") and len(g):
+        last = len(g) - 1
+        g.loc[last, "partial"] = True
+        g.loc[last, "mom"] = mtd["mom"]      # เทียบเฉพาะจำนวนวันที่ผ่านมาแล้วของทั้งสองเดือน
+        g.loc[last, "yoy"] = mtd["yoy"]
     return g
 
 

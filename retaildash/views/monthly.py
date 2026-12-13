@@ -10,7 +10,7 @@ from ..config import CHANNEL_LABELS
 
 
 def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
-    ui.page_title("ยอดรายเดือน", "ดูทั้งปีย้อนหลัง ไม่ขึ้นกับช่วงวันที่ที่เลือก")
+    ui.page_title("ยอดรายเดือน", "ดูทั้งปีย้อนหลัง ไม่ขึ้นกับช่วงวันที่ที่เลือก แต่ใช้ช่องทางและหมวดที่กรองไว้")
 
     if full.empty:
         st.warning("ไม่มีข้อมูลในระบบ")
@@ -19,9 +19,10 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     mtd = metrics.mtd_compare(full)
     monthly = metrics.by_month(full)
     if mtd:
+        _headline(mtd)
         ui.kpi_row([
             ui.Kpi("เดือนนี้ถึงวันนี้", fmt.baht(mtd["mtd"]),
-                   note=f'{mtd["days_elapsed"]} จาก {mtd["days_in_month"]} วัน', accent=True),
+                   note=f'{mtd["days_elapsed"]} จาก {mtd["days_in_month"]} วัน'),
             ui.Kpi("เทียบเดือนก่อน", fmt.pct(mtd["mom"], sign=True) if mtd["mom"] is not None else "—",
                    note="ช่วงวันเดียวกัน", tone=mtd["mom"]),
             ui.Kpi("เทียบปีก่อน", fmt.pct(mtd["yoy"], sign=True) if mtd["yoy"] is not None else "—",
@@ -32,30 +33,36 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
         ])
 
     ui.section("ยอดขายรายเดือน")
-    with ui.card():
-        st.plotly_chart(charts.month_bars(monthly.tail(13),
-                                          partial_last=bool(mtd.get("is_partial"))),
-                        use_container_width=True, config=charts.PLOTLY_CONFIG)
-        ui.caption("แท่งสีจางคือเดือนที่ยังไม่จบ จึงยังเทียบทั้งเดือนไม่ได้")
-
-    if mtd:
-        ui.note(f'เทียบเฉพาะ {mtd["days_elapsed"]} วันแรกของแต่ละเดือน: เดือนนี้ '
-                f'<b>{fmt.baht(mtd["mtd"])}</b> · เดือนก่อน '
-                f'<b>{fmt.baht(mtd["prev_month_same_days"])}</b>')
+    st.plotly_chart(charts.month_bars(monthly.tail(13)),
+                    use_container_width=True, config=charts.PLOTLY_CONFIG)
+    ui.caption("ตัวเลขบนแท่งคือเทียบกับเดือนก่อน · แท่งสีจางคือเดือนที่ยังไม่จบ "
+               "ซึ่งเทียบเฉพาะจำนวนวันเท่ากัน")
 
     ui.section("ยอดขายแยกตามช่องทาง", period_label)
-    with ui.card():
-        st.plotly_chart(charts.channel_bars(metrics.channel_split(df), CHANNEL_LABELS),
-                        use_container_width=True, config=charts.PLOTLY_CONFIG)
-        ui.caption("เรียงจากช่องทางที่ทำยอดได้มากที่สุด ตัวเลขท้ายแท่งคือยอดขายและส่วนแบ่ง")
+    st.plotly_chart(charts.channel_bars(metrics.channel_split(df), CHANNEL_LABELS),
+                    use_container_width=True, config=charts.PLOTLY_CONFIG)
 
     with st.expander("ตารางยอดรายเดือน"):
         table = monthly.copy()
-        table["เดือน"] = [fmt.thai_month(p) for p in table["month"]]
+        table["เดือน"] = [fmt.thai_month(p) + (" (ยังไม่จบ)" if part else "")
+                          for p, part in zip(table["month"], table["partial"])]
         table["ยอดขาย"] = table["revenue"].map(fmt.baht)
         table["เทียบเดือนก่อน"] = table["mom"].map(
             lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
         table["เทียบปีก่อน"] = table["yoy"].map(
             lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
-        st.dataframe(table[["เดือน", "ยอดขาย", "เทียบเดือนก่อน", "เทียบปีก่อน"]][::-1],
+        shown = table[["เดือน", "ยอดขาย", "เทียบเดือนก่อน", "เทียบปีก่อน"]][::-1]
+        st.dataframe(ui.style_numbers(shown, direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
+                                      right_cols=["ยอดขาย"]),
                      use_container_width=True, hide_index=True)
+
+
+def _headline(mtd: dict) -> None:
+    """ประโยคเดียวใต้ชื่อหน้า — เดือนนี้ดีกว่าเดือนก่อนไหม เทียบวันเท่ากัน"""
+    if mtd.get("mom") is None:
+        ui.headline(f'เดือนนี้ถึงวันที่ {mtd["days_elapsed"]} ขายได้ <b>{fmt.baht(mtd["mtd"])}</b>')
+        return
+    word = "ดีกว่า" if mtd["mom"] >= 0 else "น้อยกว่า"
+    ui.headline(f'{mtd["days_elapsed"]} วันแรกของเดือนนี้ขายได้ <b>{fmt.baht(mtd["mtd"])}</b> '
+                f'{word}ช่วงเดียวกันของเดือนก่อน <b>{fmt.pct(abs(mtd["mom"]))}</b> '
+                f'(เดือนก่อนได้ {fmt.baht(mtd["prev_month_same_days"])})')

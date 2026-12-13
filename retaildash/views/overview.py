@@ -27,9 +27,12 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     delta = k.get("delta", {})
     mtd = metrics.mtd_compare(full)
 
+    daily = metrics.daily_revenue(df)
+    best_day = daily.idxmax()
+    _headline(delta.get("revenue"), span, best_day, daily.max())
+
     cards = [
-        ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน",
-               accent=True),
+        ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("จำนวนบิล", f'{fmt.num(k["orders"])}', delta.get("orders"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(k["basket"]), delta.get("basket"), f"เทียบ {span} วันก่อน"),
     ]
@@ -40,17 +43,18 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     ui.kpi_row(cards)
 
     ui.section("ยอดขายรายวัน")
-    daily = metrics.daily_revenue(df)
-    with ui.card():
-        st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
-                        config=charts.PLOTLY_CONFIG)
-        ui.caption("เส้นเข้มคือค่าเฉลี่ย 7 วัน ใช้ดูแนวโน้มโดยไม่ต้องสนใจความแกว่งรายวัน")
+    st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
+                    config=charts.PLOTLY_CONFIG)
+    ui.caption("เส้นเข้มคือค่าเฉลี่ย 7 วัน")
 
-    best_day = daily.idxmax()
-    if mtd:
-        ui.note(f'เดือนนี้ถึงวันที่ {mtd["days_elapsed"]} ขายได้ <b>{fmt.baht(mtd["mtd"])}</b> · '
-                f'วันที่ขายดีที่สุดในช่วงนี้คือ <b>{fmt.thai_date(best_day)}</b> '
-                f'({fmt.baht(daily.max())})')
+
+def _headline(delta_revenue: float | None, span: int, best_day, best_value: float) -> None:
+    """ข้อสรุปของหน้าเป็นประโยคเดียว อ่านจบรู้เรื่องโดยไม่ต้องดูกราฟ"""
+    if delta_revenue is None:
+        trend = "ช่วงนี้"
+    elif delta_revenue >= 0:
+        trend = f"ช่วงนี้ขายดีขึ้น <b>{fmt.pct(delta_revenue)}</b> เทียบ {span} วันก่อนหน้า"
     else:
-        ui.note(f'วันที่ขายดีที่สุดในช่วงนี้คือ <b>{fmt.thai_date(best_day)}</b> '
-                f'({fmt.baht(daily.max())})')
+        trend = f"ช่วงนี้ยอดลดลง <b>{fmt.pct(abs(delta_revenue))}</b> เทียบ {span} วันก่อนหน้า"
+    ui.headline(f'{trend} · วันที่ขายดีที่สุดคือ <b>{fmt.thai_date(best_day)}</b> '
+                f'({fmt.baht(best_value)})')

@@ -46,6 +46,20 @@ PRESETS = {
 }
 
 
+#: หน้าที่ตั้งใจให้ดูทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับตัวกรอง
+WHOLE_SHOP_PAGES = {"forecast"}
+
+
+def scroll_to_top_on_page_change(page: str) -> None:
+    """เปลี่ยนหน้าแล้วเลื่อนขึ้นบนสุด ไม่ใช่ค้างอยู่กลางหน้าเดิม"""
+    if st.session_state.get("_last_page") == page:
+        return
+    st.session_state["_last_page"] = page
+    st.markdown(
+        "<script>window.parent.document.querySelector('section.main, .stMain')"
+        "?.scrollTo({top: 0});</script>", unsafe_allow_html=True)
+
+
 @st.cache_data(ttl=600, show_spinner="กำลังโหลดข้อมูลยอดขาย...")
 def load_data() -> pd.DataFrame:
     return storage.load_sales()
@@ -95,13 +109,16 @@ def sidebar(full: pd.DataFrame):
 
         info = storage.last_run()
         if info and info.get("finished_at") is not None:
-            stamp = pd.to_datetime(info["finished_at"]).strftime("%d/%m/%Y %H:%M")
+            ts = pd.to_datetime(info["finished_at"])
+            stamp = f"{fmt.thai_date(ts)} {ts:%H:%M} น."
             kind = {"success": "good", "warning": "warning", "error": "critical"}.get(
                 info.get("status", ""), "good")
             st.markdown(ui.pill(f"อัปเดต {stamp}", kind), unsafe_allow_html=True)
 
         st.divider()
         page = st.radio("เมนู", list(PAGES), label_visibility="collapsed")
+        scroll_to_top_on_page_change(page)
+        whole_shop = PAGES[page] in WHOLE_SHOP_PAGES
 
         if full.empty:
             return page, pd.Timestamp.today(), pd.Timestamp.today(), [], [], "ไม่มีข้อมูล"
@@ -111,13 +128,16 @@ def sidebar(full: pd.DataFrame):
 
         st.divider()
         st.markdown('<div class="rd-side-label">ช่วงเวลา</div>', unsafe_allow_html=True)
-        preset = st.selectbox("ช่วงเวลา", list(PRESETS), index=2, label_visibility="collapsed")
+        if whole_shop:
+            st.caption("หน้านี้ใช้ข้อมูลทั้งร้านย้อนหลังทั้งหมด ตัวกรองจึงปิดไว้")
+        preset = st.selectbox("ช่วงเวลา", list(PRESETS), index=2, label_visibility="collapsed",
+                              disabled=whole_shop)
         span = PRESETS[preset]
         if span == "custom":
             picked = st.date_input("เลือกช่วงวันที่",
                                    value=(data_max - dt.timedelta(days=29), data_max),
                                    min_value=data_min.date(), max_value=data_max.date(),
-                                   label_visibility="collapsed")
+                                   format="DD/MM/YYYY", label_visibility="collapsed")
             if isinstance(picked, tuple) and len(picked) == 2:
                 start, end = pd.Timestamp(picked[0]), pd.Timestamp(picked[1])
             else:
@@ -132,12 +152,13 @@ def sidebar(full: pd.DataFrame):
         all_channels = sorted(full["channel"].unique())
         channels = st.multiselect("ช่องทาง", all_channels, default=all_channels,
                                   format_func=lambda c: CHANNEL_LABELS.get(c, c),
-                                  label_visibility="collapsed")
+                                  label_visibility="collapsed", disabled=whole_shop)
 
         st.markdown('<div class="rd-side-label">หมวดสินค้า</div>', unsafe_allow_html=True)
         all_cats = sorted(full["category"].unique())
         categories = st.multiselect("หมวดสินค้า", all_cats, default=[],
-                                    placeholder="ทุกหมวด", label_visibility="collapsed")
+                                    placeholder="ทุกหมวด", label_visibility="collapsed",
+                                    disabled=whole_shop)
 
         st.divider()
         st.caption(f"ข้อมูล {fmt.thai_date(data_min)} – {fmt.thai_date(data_max)}")
@@ -169,17 +190,21 @@ def main() -> None:
         data_sources.render(full)
         return
 
-    scoped = metrics.filter_period(full, start, end, channels, categories)
     target = PAGES[page]
+    if target in WHOLE_SHOP_PAGES:
+        channels, categories = [], []
+    # กรองช่องทาง/หมวดก่อน แล้วค่อยตัดช่วงวัน การเทียบย้อนหลังจะได้ใช้ตัวกรองชุดเดียวกัน
+    entity = metrics.filter_entities(full, channels, categories)
+    scoped = metrics.filter_period(entity, start, end)
 
     if target == "overview":
-        overview.render(scoped, full, label)
+        overview.render(scoped, entity, label)
     elif target == "products":
         products.render(scoped, label)
     elif target == "timing":
         timing.render(scoped, label)
     elif target == "monthly":
-        monthly.render(scoped, full, label)
+        monthly.render(scoped, entity, label)
     elif target == "forecast":
         forecast_view.render(full, SETTINGS.forecast_horizon_days)
     else:

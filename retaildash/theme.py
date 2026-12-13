@@ -9,49 +9,51 @@ from __future__ import annotations
 # ---------------------------------------------------------------- สี
 
 INK = {
-    "page": "#F5F6FA",       # พื้นหลังหน้า
-    "surface": "#FFFFFF",    # การ์ด
-    "primary": "#11131A",    # ตัวหนังสือหลัก
-    "secondary": "#656B7E",  # ตัวหนังสือรอง
-    "accent": "#4F46E5",     # สีเน้น (อินดิโก)
-    "accent_soft": "#EEF0FF",
-    "accent_ink": "#312AA8",  # ตัวหนังสือบนพื้นสีเน้นอ่อน
-    "support": "#0EA5A4",    # ซีรีส์ที่สองเท่านั้น
-    "border": "#E6E8F0",
-    "grid": "#EDEFF5",
+    "page": "#F7F6F3",       # ขาวนวลออกอุ่น ไม่ใช่ขาวจ้าหรือเทาฟ้าแบบเทมเพลต
+    "surface": "#FFFFFF",    # การ์ดตัวเลข
+    "primary": "#17171A",    # ตัวหนังสือหลัก
+    "secondary": "#6B6A63",  # ตัวหนังสือรอง (เทาอุ่น เข้ากับพื้น)
+    "accent": "#166D5B",     # เขียวเข้ม — สีเน้นหลักของแอป
+    "accent_soft": "#E7F0EC",
+    "accent_ink": "#0E4F42",
+    "support": "#C2772A",    # ซีรีส์ที่สองเมื่อจำเป็น (เหลืองอำพันอุ่น)
+    "border": "#E4E1D9",
+    "grid": "#ECEAE3",
 }
 
 ACCENT = INK["accent"]
 
-#: โทนเทาอมฟ้าสำหรับข้อมูลประกอบในกราฟ
-NEUTRALS = ["#8E93A6", "#B4B9CA", "#D5D8E4"]
+#: โทนเทาอุ่นสำหรับข้อมูลประกอบในกราฟ
+NEUTRALS = ["#8A8880", "#B5B2A9", "#D6D3CA"]
 
 #: ลำดับสีของซีรีส์: สีเน้น แล้วค่อยสีรอง แล้วจึงเป็นเทา
 SERIES = [ACCENT, INK["support"]] + NEUTRALS
 
 #: ทิศทางยอด — ใช้ได้เฉพาะลูกศร/เปอร์เซ็นต์ขึ้นลง ไม่ใช่สีซีรีส์
-DIRECTION = {"up": "#15803D", "down": "#DC2626"}
+#: เขียวของทิศทางสว่างกว่าเขียวของแบรนด์ชัดเจน จึงไม่สับสนกับสีเน้น
+DIRECTION = {"up": "#1A7F37", "down": "#C2341D"}
 
 STATUS = {
-    "good": "#15803D",
-    "warning": "#B45309",
-    "critical": "#DC2626",
+    "good": "#1A7F37",
+    "warning": "#A8600C",
+    "critical": "#C2341D",
 }
 
-#: ไล่เฉดอินดิโกเฉดเดียวสำหรับค่าต่อเนื่อง (heatmap)
-SEQUENTIAL = ["#F2F3FF", "#E0E3FF", "#C3C7FA", "#9A9DF2", "#6E69EA", "#4F46E5", "#342CB0"]
+#: ไล่เฉดเขียวเฉดเดียวสำหรับค่าต่อเนื่อง (heatmap)
+SEQUENTIAL = ["#F3F7F4", "#DCEAE3", "#B8D6CA", "#8ABCAA", "#56A088", "#166D5B", "#0B4538"]
 
-#: สีประจำช่องทาง — ผูกกับช่องทาง ไม่ใช่กับอันดับ สีจึงไม่สลับเมื่ออันดับเปลี่ยน
+#: สีประจำช่องทาง — ใช้สีที่คนจำได้จากแบรนด์จริง จะได้ไม่ต้องอ่าน legend
+#: ผูกกับช่องทาง ไม่ใช่กับอันดับ สีจึงไม่สลับเมื่ออันดับเปลี่ยน
 CHANNEL_COLORS = {
-    "pos": ACCENT,
-    "shopee": INK["support"],
-    "lazada": NEUTRALS[0],
+    "pos": "#3F4044",       # หน้าร้าน — เทาเข้ม
+    "shopee": "#EE4D2D",    # ส้ม Shopee
+    "lazada": "#0F146D",    # กรมท่า Lazada
     "excel": NEUTRALS[1],
 }
 
-RADIUS_CARD = "18px"
-RADIUS_CONTROL = "12px"
-SHADOW = "0 1px 2px rgba(17,19,26,.06)"
+RADIUS_CARD = "14px"
+RADIUS_CONTROL = "10px"
+SHADOW = "none"
 
 FONT_STACK = '"Prompt", "Noto Sans Thai", -apple-system, "Segoe UI", Roboto, sans-serif'
 
@@ -69,7 +71,7 @@ span[class*="material-symbols"], .stMarkdown [data-testid="stIconMaterial"] {
   font-family: "Material Symbols Rounded", "Material Icons" !important;
 }
 .stApp { background: %(page)s; }
-.block-container { padding: 3.25rem 2.5rem 4rem; max-width: 1240px; }
+.block-container { padding: 3.25rem 2.5rem 4rem; max-width: 1240px; width: 100%%; }
 /* ซ่อนเฉพาะของที่ร้านไม่ได้ใช้ — ห้ามซ่อน toolbar ทั้งก้อน เพราะปุ่มเปิดเมนูอยู่ในนั้น */
 #MainMenu, footer, [data-testid="stAppDeployButton"],
 [data-testid="stToolbarActions"], [data-testid="stStatusWidget"] { visibility: hidden; }
@@ -95,7 +97,11 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 
 /* ---------- หัวเรื่อง ---------- */
 .rd-title { font-size: 28px; font-weight: 700; color: %(primary)s; margin: 0 0 4px; letter-spacing: -.015em; }
-.rd-sub { font-size: 14px; color: %(secondary)s; margin: 0 0 24px; }
+.rd-sub { font-size: 14px; color: %(secondary)s; margin: 0 0 10px; }
+/* ข้อสรุปของหน้า หนึ่งประโยค อยู่ใต้ชื่อหน้า แทนกล่องสรุปท้ายหน้า */
+.rd-headline { font-size: 17px; font-weight: 600; color: %(primary)s; line-height: 1.55;
+  margin: 0 0 26px; max-width: 70ch; }
+.rd-headline b { color: %(accent)s; font-weight: 700; }
 .rd-section { font-size: 17px; font-weight: 600; color: %(primary)s; margin: 40px 0 16px; }
 .rd-section + .rd-section-note { margin-top: -10px; }
 .rd-section-note, .rd-caption { font-size: 12.5px; color: %(secondary)s; margin: 0 0 16px; }
@@ -107,7 +113,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
   background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
   box-shadow: %(shadow)s; padding: 20px 22px; min-width: 0;
 }
-.rd-kpi.is-accent { background: %(accent_soft)s; border-color: #DADDFB; }
+/* ไม่มีการ์ดสีพิเศษ — ความสำคัญบอกด้วยลำดับและขนาด ไม่ใช่พื้นสี */
 .rd-kpi-label { font-size: 13px; font-weight: 500; color: %(secondary)s; margin-bottom: 6px; }
 .rd-kpi-value {
   font-size: 34px; font-weight: 700; color: %(primary)s; line-height: 1.15;
@@ -118,25 +124,34 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 .rd-kpi-delta { font-size: 13px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .rd-kpi-delta span { font-weight: 400; color: %(secondary)s; }
 
-/* ---------- การ์ดครอบกราฟ ---------- */
+/* ---------- กล่องเนื้อหา ---------- */
+/* กราฟไม่มีกรอบ วางบนพื้นหน้าโดยตรง การ์ดมีเฉพาะแถวตัวเลขบนสุดเท่านั้น */
 div[data-testid="stVerticalBlockBorderWrapper"] {
-  background: %(surface)s; border: 1px solid %(border)s !important;
-  border-radius: %(radius_card)s; box-shadow: %(shadow)s;
-}
-div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
-  padding: 18px 20px 14px;
-}
-div[data-testid="stVerticalBlockBorderWrapper"] .rd-caption { margin-bottom: 0; }
-div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stDataFrame"] {
-  border: none; box-shadow: none; border-radius: 0;
+  background: transparent; border: none !important; box-shadow: none;
 }
 
 /* ---------- กล่องสรุป ---------- */
 .rd-note {
-  background: %(accent_soft)s; border-radius: %(radius_card)s; padding: 14px 18px;
-  font-size: 14px; line-height: 1.6; color: %(primary)s; margin-top: 16px;
+  border-left: 3px solid %(accent)s; padding: 2px 0 2px 14px;
+  font-size: 13.5px; line-height: 1.6; color: %(secondary)s; margin-top: 16px;
 }
+.rd-note b { color: %(primary)s; }
 .rd-note b { font-weight: 600; }
+
+/* ---------- รายการอันดับ ---------- */
+.rd-rank {
+  display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
+  margin-bottom: 8px;
+}
+.rd-rank-no {
+  flex: none; width: 26px; height: 26px; border-radius: 50%%; background: %(accent_soft)s;
+  color: %(accent_ink)s; font-size: 13px; font-weight: 700; display: flex;
+  align-items: center; justify-content: center;
+}
+.rd-rank-label { flex: 1; font-size: 15px; font-weight: 500; color: %(primary)s; }
+.rd-rank-value { font-size: 15px; font-weight: 600; color: %(primary)s;
+  font-variant-numeric: tabular-nums; }
 
 /* ---------- ป้ายสถานะ ---------- */
 .rd-pill {
@@ -148,14 +163,14 @@ div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stDataFrame"] {
 
 /* ---------- ตาราง ---------- */
 [data-testid="stDataFrame"] {
-  border: 1px solid %(border)s; border-radius: %(radius_card)s; overflow: hidden; box-shadow: %(shadow)s;
+  border: 1px solid %(border)s; border-radius: %(radius_card)s; overflow: hidden;
 }
 [data-testid="stDataFrame"] * { font-family: %(font)s !important; }
 
 /* ---------- ส่วนขยาย ---------- */
 [data-testid="stExpander"] {
   border: 1px solid %(border)s !important; border-radius: %(radius_card)s !important;
-  background: %(surface)s; box-shadow: %(shadow)s; margin-top: 16px;
+  background: %(surface)s; margin-top: 16px;
 }
 [data-testid="stExpander"] summary { font-size: 14px; font-weight: 500; color: %(primary)s; }
 
@@ -179,6 +194,17 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
 .stMultiSelect span[data-baseweb="tag"] svg { fill: %(accent_ink)s !important; }
 [data-testid="stFileUploader"] section {
   border-radius: %(radius_card)s; border: 1px dashed %(border)s; background: %(surface)s;
+}
+/* เปลี่ยนข้อความอังกฤษของช่องอัปโหลดให้เป็นภาษาไทย */
+[data-testid="stFileUploaderDropzoneInstructions"] span,
+[data-testid="stFileUploaderDropzoneInstructions"] small { display: none !important; }
+[data-testid="stFileUploaderDropzoneInstructions"] > div::after {
+  content: "ลากไฟล์มาวางตรงนี้ · ไฟล์ละไม่เกิน 200MB (.csv .xlsx .xls)";
+  font-size: 13px; color: %(secondary)s;
+}
+[data-testid="stFileUploader"] section button [data-testid="stMarkdownContainer"] { display: none !important; }
+[data-testid="stFileUploader"] section button [data-has-shortcut]::after {
+  content: "เลือกไฟล์"; font-size: 14px; font-weight: 600;
 }
 label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; color: %(secondary)s !important; }
 .stRadio div[role="radiogroup"] label p { color: %(primary)s !important; }
@@ -218,9 +244,10 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpi { padding: 15px 16px; }
   .rd-kpi-value { font-size: 26px; }
   .rd-kpi-value.is-text { font-size: 18px; }
-  .rd-kpis { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .rd-kpis { gap: 10px; grid-template-columns: 1fr; }   /* คอลัมน์เดียว ไม่ตกบรรทัดเป็น 2+1 */
   .rd-section { font-size: 16px; margin: 28px 0 12px; }
-  .rd-note { font-size: 13.5px; padding: 12px 14px; }
+  .rd-note { font-size: 13px; }
+  .rd-headline { font-size: 15.5px; margin-bottom: 20px; }
   div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
     padding: 14px 12px 10px;
   }

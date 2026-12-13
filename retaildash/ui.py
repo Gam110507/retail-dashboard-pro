@@ -24,6 +24,14 @@ def page_title(title: str, subtitle: str = "") -> None:
         st.markdown(f'<div class="rd-sub">{html.escape(subtitle)}</div>', unsafe_allow_html=True)
 
 
+def headline(text_html: str) -> None:
+    """ข้อสรุปของหน้า หนึ่งประโยค ใต้ชื่อหน้า — แทนกล่องสรุปท้ายหน้าแบบเดิม
+
+    รับ HTML ที่ประกอบเองแล้ว ใช้ <b> เน้นตัวเลขที่เป็นคำตอบได้
+    """
+    st.markdown(f'<div class="rd-headline">{text_html}</div>', unsafe_allow_html=True)
+
+
 def section(title: str, note: str = "") -> None:
     st.markdown(f'<div class="rd-section">{html.escape(title)}</div>', unsafe_allow_html=True)
     if note:
@@ -43,14 +51,12 @@ class Kpi:
     value   ตัวเลขใหญ่ (จัดรูปแบบมาแล้ว)
     delta   สัดส่วนการเปลี่ยนแปลง เช่น 0.082 = +8.2% (None = ไม่แสดง)
     note    ข้อความกำกับใต้ตัวเลขหรือใต้ลูกศร
-    accent  ทำให้การ์ดใบนี้เป็นพื้นสีเน้นอ่อน ใช้ได้ใบเดียวต่อหนึ่งแถว
     """
 
     label: str
     value: str
     delta: float | None = None
     note: str = ""
-    accent: bool = False
     good_when_up: bool = True
     tone: float | None = None   # ใส่ค่าบวก/ลบ เพื่อให้ตัวเลขใหญ่เป็นสีขึ้น/ลง
     text_value: bool = False    # ค่าเป็นข้อความ (เช่น ชื่อสินค้า) ใช้ขนาดเล็กลง
@@ -72,7 +78,7 @@ def _kpi_html(card: Kpi) -> str:
                  + (f' <span>{html.escape(card.note)}</span>' if card.note else "") + "</div>")
     elif card.note:
         body += f'<div class="rd-kpi-meta">{html.escape(card.note)}</div>'
-    return f'<div class="rd-kpi{" is-accent" if card.accent else ""}">{body}</div>'
+    return f'<div class="rd-kpi">{body}</div>'
 
 
 def kpi_row(cards: list[Kpi]) -> None:
@@ -82,8 +88,36 @@ def kpi_row(cards: list[Kpi]) -> None:
 
 
 def card():
-    """กล่องขาวครอบกราฟหนึ่งใบ — ใช้เป็น with ui.card(): เพื่อให้ทุกกราฟอยู่บนพื้นผิวเดียวกับการ์ดตัวเลข"""
-    return st.container(border=True)
+    """กล่องจัดกลุ่มเนื้อหา — ไม่มีกรอบ
+
+    เคยเป็นการ์ดมีกรอบ แต่กรอบซ้อนกรอบทำให้หน้าดูรก รอบนี้เหลือการ์ดเฉพาะแถวตัวเลขบนสุด
+    """
+    return st.container(border=False)
+
+
+def style_numbers(frame, direction_cols: list[str] | None = None,
+                  right_cols: list[str] | None = None):
+    """จัดรูปแบบตาราง: ตัวเลขชิดขวา และคอลัมน์ขึ้น/ลงมีสีเขียว/แดง
+
+    ใช้ทุกตารางที่มีตัวเลข เพื่อให้หลักตรงกันและอ่านทิศทางได้โดยไม่ต้องเพ่ง
+    """
+    direction_cols = [c for c in (direction_cols or []) if c in frame.columns]
+    right_cols = [c for c in (right_cols or []) if c in frame.columns]
+
+    def tone(value) -> str:
+        text = str(value)
+        if text.startswith("+"):
+            return f"color: {DIRECTION['up']}; font-weight: 600; text-align: right"
+        if text.startswith("-"):
+            return f"color: {DIRECTION['down']}; font-weight: 600; text-align: right"
+        return "text-align: right"
+
+    styled = frame.style
+    if direction_cols:
+        styled = styled.map(tone, subset=direction_cols)
+    if right_cols:
+        styled = styled.set_properties(subset=right_cols, **{"text-align": "right"})
+    return styled
 
 
 def pill(text: str, kind: str = "good") -> str:

@@ -20,10 +20,14 @@ def render(df: pd.DataFrame, period_label: str) -> None:
     total_skus = len(all_products)
     top_one = all_products.iloc[0]
 
+    ui.headline(f'สินค้าขายดีที่สุดคือ <b>{top_one["product_name"]}</b> '
+                f'({fmt.baht(top_one["revenue"])}) · สินค้าเพียง <b>{n80} ตัว</b> จากทั้งหมด '
+                f'{total_skus} ตัว ทำยอดรวมกันได้ 80% กลุ่มนี้คือกลุ่มที่ห้ามของขาด')
+
     ui.kpi_row([
         ui.Kpi("สินค้าขายดีที่สุด", top_one["product_name"],
                note=f'{fmt.baht(top_one["revenue"])} · {fmt.pct(top_one["share"])} ของยอดขาย',
-               text_value=True, accent=True),
+               text_value=True),
         ui.Kpi("ทำยอดได้ 80%", f"{n80} ตัว", note=f"จากสินค้าทั้งหมด {total_skus} ตัว"),
         ui.Kpi("สินค้าที่ขายได้", f"{total_skus} ตัว", note="ในช่วงที่เลือก"),
     ])
@@ -38,27 +42,17 @@ def render(df: pd.DataFrame, period_label: str) -> None:
     top = metrics.top_products(df, n=top_n, by=rank_by)
 
     ui.section(f"อันดับสินค้าขายดี {top_n} อันดับแรก")
-    with ui.card():
-        st.plotly_chart(charts.top_product_bars(top), use_container_width=True,
+    st.plotly_chart(charts.top_product_bars(top), use_container_width=True,
+                    config=charts.PLOTLY_CONFIG)
+
+    ui.section("ยอดขายตามหมวด")
+    st.plotly_chart(charts.category_bars(metrics.category_mix(df)),
+                    use_container_width=True, config=charts.PLOTLY_CONFIG)
+
+    with st.expander("ต้องดูแลสินค้ากี่ตัวถึงจะคุมยอดได้ 80%"):
+        st.plotly_chart(charts.pareto_line(all_products, n80=n80), use_container_width=True,
                         config=charts.PLOTLY_CONFIG)
-        ui.caption("ตัวเลขท้ายแท่งคือยอดขายและส่วนแบ่งของยอดทั้งหมดในช่วงนี้")
-
-    ui.note(f'สินค้า <b>{n80} ตัว</b> จาก <b>{total_skus} ตัว</b> ทำยอดรวมกันได้ <b>80%</b> — '
-            f'กลุ่มนี้คือกลุ่มที่ห้ามของขาด')
-
-    left, right = st.columns(2, gap="large")
-    with left:
-        ui.section("ต้องดูแลสินค้ากี่ตัว")
-        with ui.card():
-            st.plotly_chart(charts.pareto_line(all_products, n80=n80), use_container_width=True,
-                            config=charts.PLOTLY_CONFIG)
-            ui.caption("เส้นบอกว่าสินค้ากี่ตัวแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
-    with right:
-        ui.section("ยอดขายตามหมวด")
-        with ui.card():
-            st.plotly_chart(charts.category_bars(metrics.category_mix(df)),
-                            use_container_width=True, config=charts.PLOTLY_CONFIG)
-            ui.caption("ตัวเลขท้ายแท่งคือยอดขายและส่วนแบ่งของยอดทั้งหมด")
+        ui.caption("เส้นบอกว่าสินค้ากี่ตัวแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
 
     ui.section("มาแรงและยอดตก", "เทียบ 28 วันล่าสุด กับ 28 วันก่อนหน้า")
     rf = metrics.rising_falling(df, days=28)
@@ -67,14 +61,11 @@ def render(df: pd.DataFrame, period_label: str) -> None:
     else:
         up, down = st.columns(2, gap="large")
         with up:
-            with ui.card():
-                st.markdown("**มาแรง**")
-                st.dataframe(_styled_rf(rf.head(5)), use_container_width=True, hide_index=True)
+            st.markdown("**มาแรง**")
+            st.dataframe(_styled_rf(rf.head(5)), use_container_width=True, hide_index=True)
         with down:
-            with ui.card():
-                st.markdown("**ยอดตก**")
-                st.dataframe(_styled_rf(rf.tail(5)[::-1]), use_container_width=True,
-                             hide_index=True)
+            st.markdown("**ยอดตก**")
+            st.dataframe(_styled_rf(rf.tail(5)[::-1]), use_container_width=True, hide_index=True)
 
     with st.expander("ตารางสินค้าทั้งหมด"):
         table = all_products.copy()

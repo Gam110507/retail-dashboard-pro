@@ -24,19 +24,22 @@ def render(full: pd.DataFrame) -> None:
         age = dt.datetime.now() - pd.to_datetime(info["finished_at"]).to_pydatetime()
         hours = age.total_seconds() / 3600
         fresh = f"{int(hours)} ชม.ที่แล้ว" if hours >= 1 else f"{int(age.total_seconds()/60)} นาทีที่แล้ว"
-        fresh_note = pd.to_datetime(info["finished_at"]).strftime("%d/%m/%Y %H:%M น.")
+        ts = pd.to_datetime(info["finished_at"])
+        fresh_note = f"{fmt.thai_date(ts)} {ts:%H:%M} น."
     else:
         fresh, fresh_note = "ยังไม่เคย", "กดปุ่มอัปเดตด้านล่าง"
 
+    sources = ", ".join(CHANNEL_LABELS.get(c, c) for c in sorted(full["channel"].unique())) \
+        if not full.empty else "—"
+    ui.headline(f'ตัวเลขทุกหน้ามาจากยอดขาย <b>{len(full):,} รายการ</b> ของ {sources} '
+                f'รวมล่าสุดเมื่อ {fresh}')
+
     ui.kpi_row([
-        ui.Kpi("อัปเดตล่าสุด", fresh, note=fresh_note, accent=True),
-        ui.Kpi("ข้อมูลในระบบ", f"{len(full):,} แถว", note="หลังทำความสะอาดแล้ว"),
-        ui.Kpi("แหล่งข้อมูล",
-               f'{full["channel"].nunique() if not full.empty else 0} / {MAX_SOURCES}',
-               note=", ".join(CHANNEL_LABELS.get(c, c) for c in sorted(full["channel"].unique()))
-               if not full.empty else "—"),
-        ui.Kpi("ฐานข้อมูล", "PostgreSQL" if SETTINGS.using_postgres else "SQLite",
-               note="ย้ายได้โดยตั้งค่า DATABASE_URL"),
+        ui.Kpi("อัปเดตล่าสุด", fresh, note=fresh_note),
+        ui.Kpi("ยอดขายในระบบ", f"{len(full):,} รายการ", note="ผ่านการตรวจและทำความสะอาดแล้ว"),
+        ui.Kpi("ร้านที่เชื่อมอยู่",
+               f'{full["channel"].nunique() if not full.empty else 0} จาก {MAX_SOURCES}',
+               note=sources),
     ])
 
     ui.section("อัปเดตข้อมูล")
@@ -53,15 +56,19 @@ def render(full: pd.DataFrame) -> None:
                     if report.status == "empty":
                         st.warning(report.message)
                     else:
-                        st.success(f"อ่านได้ {report.rows_in:,} แถว เพิ่มใหม่ {report.rows_new:,} แถว")
+                        st.session_state["_last_update_msg"] = (
+                            f"อ่านไฟล์ได้ {report.rows_in:,} รายการ "
+                            f"เพิ่มเข้าระบบใหม่ {report.rows_new:,} รายการ")
                         st.rerun()
+        if st.session_state.get("_last_update_msg"):
+            st.success(st.session_state.pop("_last_update_msg"))
     with right:
-        ui.note(f'ระบบตรวจและอัปเดตให้เองทุก <b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
-                'เมื่อมีคนเปิดแดชบอร์ด และตั้งเวลาแบบไม่ต้องมีคนเปิดได้ด้วย '
-                '(ดูวิธีใน docs/deploy-streamlit-cloud.md)')
+        ui.note(f'ระบบตรวจและรวมยอดใหม่ให้เองทุก <b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
+                'เมื่อมีคนเปิดแดชบอร์ด ไม่ต้องกดเอง')
 
     uploaded = st.file_uploader(
-        "เพิ่มไฟล์ใหม่ — ลากมาวางได้ รองรับ .csv และ .xlsx จาก POS, Shopee, Lazada และ Excel",
+        "เพิ่มไฟล์ยอดขายใหม่ — ลากไฟล์มาวางได้ รองรับ .csv และ .xlsx จากหน้าร้าน Shopee Lazada "
+        "และ Excel",
         type=["csv", "xlsx", "xls"], accept_multiple_files=True)
     if uploaded:
         RAW_DIR.mkdir(parents=True, exist_ok=True)
@@ -95,14 +102,15 @@ def render(full: pd.DataFrame) -> None:
                  .agg(แถว=("revenue", "size"), ยอด=("revenue", "sum"),
                       แรก=("order_date", "min"), ล่าสุด=("order_date", "max"))
                  .reset_index())
-        with ui.card():
-            st.dataframe(pd.DataFrame({
-                "แหล่งข้อมูล": [CHANNEL_LABELS.get(c, c) for c in g["channel"]],
-                "จำนวนแถว": g["แถว"].map(lambda v: f"{v:,}"),
-                "ยอดขายรวม": g["ยอด"].map(fmt.baht),
-                "ตั้งแต่": [fmt.thai_date(d) for d in g["แรก"]],
-                "ถึง": [fmt.thai_date(d) for d in g["ล่าสุด"]],
-            }), use_container_width=True, hide_index=True)
+        source_table = pd.DataFrame({
+            "ร้าน": [CHANNEL_LABELS.get(c, c) for c in g["channel"]],
+            "จำนวนรายการ": g["แถว"].map(lambda v: f"{v:,}"),
+            "ยอดขายรวม": g["ยอด"].map(fmt.baht),
+            "ตั้งแต่": [fmt.thai_date(d) for d in g["แรก"]],
+            "ถึง": [fmt.thai_date(d) for d in g["ล่าสุด"]],
+        })
+        st.dataframe(ui.style_numbers(source_table, right_cols=["จำนวนรายการ", "ยอดขายรวม"]),
+                     use_container_width=True, hide_index=True)
 
     with st.expander("ไฟล์ที่ระบบอ่านอยู่"):
         files = etl.discover_files()
@@ -110,12 +118,13 @@ def render(full: pd.DataFrame) -> None:
             st.dataframe(pd.DataFrame({
                 "ไฟล์": [f.name for f in files],
                 "ขนาด": [f"{f.stat().st_size/1_048_576:.2f} MB" for f in files],
-                "แก้ไขล่าสุด": [dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%d/%m/%Y %H:%M")
-                                for f in files],
+                "แก้ไขล่าสุด": [
+                    f"{fmt.thai_date(dt.datetime.fromtimestamp(f.stat().st_mtime))} "
+                    f"{dt.datetime.fromtimestamp(f.stat().st_mtime):%H:%M} น."
+                    for f in files],
             }), use_container_width=True, hide_index=True)
         else:
-            st.info("ยังไม่มีไฟล์ในโฟลเดอร์ data/raw")
-        st.caption(f"โฟลเดอร์ {RAW_DIR}")
+            st.info("ยังไม่มีไฟล์ — อัปโหลดไฟล์ยอดขายด้านบนได้เลย")
 
     with st.expander("สิ่งที่ทำความสะอาดในรอบล่าสุด"):
         log = storage.clean_log()
@@ -124,11 +133,20 @@ def render(full: pd.DataFrame) -> None:
             st.info("รอบล่าสุดไม่พบข้อมูลที่ต้องแก้")
         else:
             st.dataframe(pd.DataFrame({
-                "แหล่งข้อมูล": [CHANNEL_LABELS.get(s, s) for s in show["source"]],
-                "กฎที่ทำงาน": show["rule"],
-                "จำนวนแถว": show["rows"].map(lambda v: f"{v:,}"),
+                "ร้าน": [CHANNEL_LABELS.get(s, s) for s in show["source"]],
+                "สิ่งที่แก้ให้": show["rule"],
+                "จำนวนรายการ": show["rows"].map(lambda v: f"{v:,}"),
             }), use_container_width=True, hide_index=True,
                 height=min(38 * (len(show) + 1) + 3, 520))
+
+    with st.expander("รายละเอียดเชิงเทคนิค (สำหรับผู้ดูแลระบบ)"):
+        db = "PostgreSQL" if SETTINGS.using_postgres else "SQLite"
+        st.markdown(f"""
+- ที่เก็บข้อมูล: **{db}** ย้ายได้โดยตั้งค่า `DATABASE_URL`
+- โฟลเดอร์ไฟล์ดิบ: `{RAW_DIR}`
+- รวมยอดใหม่อัตโนมัติทุก {SETTINGS.refresh_every_hours} ชั่วโมง
+- วิธีขึ้นเว็บและตั้งเวลาอัปเดต: `docs/deploy-streamlit-cloud.md`
+""")
 
     with st.expander("ประวัติการอัปเดต"):
         hist = storage.run_history(15)
@@ -137,8 +155,9 @@ def render(full: pd.DataFrame) -> None:
         else:
             st.dataframe(pd.DataFrame({
                 "รอบที่": hist["run_id"],
-                "เวลาเริ่ม": pd.to_datetime(hist["started_at"]).dt.strftime("%d/%m/%Y %H:%M"),
-                "แถวที่อ่านได้": hist["rows_in"].map(lambda v: f"{v:,}" if pd.notna(v) else "—"),
-                "แถวใหม่": hist["rows_new"].map(lambda v: f"{int(v):,}" if pd.notna(v) else "—"),
+                "เวลาเริ่ม": [f"{fmt.thai_date(t)} {t:%H:%M} น."
+                              for t in pd.to_datetime(hist["started_at"])],
+                "อ่านได้": hist["rows_in"].map(lambda v: f"{v:,}" if pd.notna(v) else "—"),
+                "เพิ่มใหม่": hist["rows_new"].map(lambda v: f"{int(v):,}" if pd.notna(v) else "—"),
                 "ผล": hist["status"].map(lambda s: STATUS_TH.get(s, s)),
             }), use_container_width=True, hide_index=True)

@@ -97,8 +97,20 @@ CREATE TABLE IF NOT EXISTS {LOG_TABLE} (
 """
 
 
+def normalize_url(url: str) -> str:
+    """เติมชื่อไดรเวอร์ให้ลิงก์ PostgreSQL ที่ไม่ได้ระบุมา
+
+    ลิงก์ที่ Neon/Supabase/Railway ให้มาเป็น `postgresql://...` ล้วน ซึ่ง SQLAlchemy
+    จะไปเรียก psycopg 3 ที่ไม่ได้ติดตั้งไว้ แล้วแอปพังทั้งหน้า จึงแปลงให้เป็น psycopg2 ที่มีอยู่
+    """
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
+    return url
+
+
 def get_engine(url: str | None = None) -> Engine:
-    url = url or SETTINGS.engine_url
+    url = normalize_url(url or SETTINGS.engine_url)
     if url.startswith("sqlite"):
         Path(SETTINGS.sqlite_path).parent.mkdir(parents=True, exist_ok=True)
         return create_engine(url, future=True)
