@@ -43,32 +43,35 @@ def render(full: pd.DataFrame) -> None:
     ])
 
     ui.section("อัปเดตข้อมูล")
-    left, right = st.columns([1, 2], gap="large")
-    with left:
-        if st.button("อัปเดตตอนนี้", type="primary", use_container_width=True):
-            _run_update("กำลังดึงไฟล์และทำความสะอาด...")
-        if st.session_state.get("_last_update_msg"):
-            st.success(st.session_state.pop("_last_update_msg"))
-    with right:
-        if drive.is_configured():
-            ui.note('โยนไฟล์ลงโฟลเดอร์ <b>Google Drive</b> ของร้าน ระบบดึงไปอัปเดตให้เอง'
-                    f'ทุก <b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
-                    'หรืออัปโหลดตรงนี้ก็อัปเดตทันที')
-        else:
-            ui.note('อัปโหลดไฟล์ตรงนี้ <b>ระบบรวมเข้าระบบให้ทันที</b> ไม่ต้องกดปุ่มซ้ำ · '
-                    'อยากให้อัปเดตเองโดยไม่ต้องเปิดแอป ต่อโฟลเดอร์ Google Drive เพิ่มได้ '
-                    '(มีคู่มือทีละขั้นให้แล้ว)')
+    # เรียงเป็นแนวตั้ง: บอกก่อนว่าจะเกิดอะไร → ช่องอัปโหลด → ชนิดไฟล์ → ปุ่มสั่งเองไว้ท้ายสุด
+    if drive.is_configured():
+        ui.note('โยนไฟล์ลงโฟลเดอร์ <b>Google Drive</b> ของร้าน ระบบดึงไปอัปเดตให้เองทุก '
+                f'<b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
+                'หรืออัปโหลดไฟล์ด้านล่างก็<b>อัปเดตทันที</b>')
+    else:
+        ui.note('อัปโหลดไฟล์ด้านล่าง ระบบ<b>รวมเข้าระบบให้ทันที</b> ไม่ต้องกดปุ่มเพิ่ม')
 
+    ui.spacer(8)
     uploaded = st.file_uploader(
-        "เพิ่มไฟล์ยอดขายใหม่ หรือไฟล์ของคงเหลือ — รองรับ .csv และ .xlsx จากหน้าร้าน Shopee "
-        "Lazada และ Excel · ไฟล์สต๊อกตั้งชื่อให้มีคำว่า stock หรือ คงเหลือ",
+        "เพิ่มไฟล์ยอดขายใหม่ หรือไฟล์ของคงเหลือ",
         type=["csv", "xlsx", "xls"], accept_multiple_files=True)
+    ui.caption("รองรับ .csv และ .xlsx จากหน้าร้าน Shopee Lazada และ Excel · "
+               "ไฟล์สต๊อกตั้งชื่อให้มีคำว่า stock หรือ คงเหลือ")
     if uploaded:
         RAW_DIR.mkdir(parents=True, exist_ok=True)
         for file in uploaded:
             Path(RAW_DIR / file.name).write_bytes(file.getbuffer())
         # อัปโหลดแล้วรวมเข้าระบบให้เลย ร้านไม่ต้องกดปุ่มอีกขั้น
         _run_update(f"กำลังรวม {len(uploaded)} ไฟล์เข้าระบบ...")
+
+    ui.spacer(8)
+    if st.button("อัปเดตตอนนี้", type="secondary"):
+        _run_update("กำลังดึงไฟล์และทำความสะอาด...")
+    if st.session_state.get("_last_update_msg"):
+        st.success(st.session_state.pop("_last_update_msg"))
+    if not drive.is_configured():
+        ui.caption("อยากให้อัปเดตเองโดยไม่ต้องเปิดแอป ต่อโฟลเดอร์ Google Drive เพิ่มได้ "
+                   "มีคู่มือทีละขั้นให้แล้ว")
 
     _drive_status()
 
