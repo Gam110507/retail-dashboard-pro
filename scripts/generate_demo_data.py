@@ -230,18 +230,19 @@ def write_lazada(df: pd.DataFrame, rng: np.random.Generator, path: Path) -> None
     out.to_csv(path, index=False, encoding="utf-8-sig")
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="สร้างไฟล์ข้อมูลตัวอย่าง 3 แหล่ง")
-    ap.add_argument("--years", type=float, default=2.0, help="ย้อนหลังกี่ปี")
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--end", type=str, default=None, help="วันสุดท้าย (YYYY-MM-DD)")
-    args = ap.parse_args()
+def generate(years: float = 2.0, seed: int = 7, end: dt.date | None = None,
+             quiet: bool = False) -> int:
+    """สร้างไฟล์ข้อมูลตัวอย่าง 3 แหล่งลงใน data/raw แล้วคืนจำนวนออเดอร์ที่สร้าง
 
-    rng = np.random.default_rng(args.seed)
-    end = dt.date.fromisoformat(args.end) if args.end else dt.date.today()
-    start = end - dt.timedelta(days=int(365 * args.years))
+    แยกออกมาเป็นฟังก์ชันเพื่อให้แอปเรียกเองได้ตอนเปิดครั้งแรกบน Streamlit Cloud
+    ที่ไม่มีไฟล์ข้อมูลติดมากับรีโพ
+    """
+    rng = np.random.default_rng(seed)
+    end = end or dt.date.today()
+    start = end - dt.timedelta(days=int(365 * years))
 
-    print(f"กำลังสร้างข้อมูล {start} ถึง {end} ...")
+    if not quiet:
+        print(f"กำลังสร้างข้อมูล {start} ถึง {end} ...")
     orders = build_orders(start, end, rng)
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -249,9 +250,21 @@ def main() -> None:
     write_shopee(orders[orders.channel == "shopee"], rng, RAW_DIR / "shopee_orders.csv")
     write_lazada(orders[orders.channel == "lazada"], rng, RAW_DIR / "lazada_orders.csv")
 
-    for p in sorted(RAW_DIR.glob("*.csv")):
-        print(f"  {p.name:22s} {p.stat().st_size/1_048_576:5.2f} MB")
-    print(f"รวม {len(orders):,} แถวก่อนใส่ความสกปรก")
+    if not quiet:
+        for p in sorted(RAW_DIR.glob("*.csv")):
+            print(f"  {p.name:22s} {p.stat().st_size/1_048_576:5.2f} MB")
+        print(f"รวม {len(orders):,} แถวก่อนใส่ความสกปรก")
+    return len(orders)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="สร้างไฟล์ข้อมูลตัวอย่าง 3 แหล่ง")
+    ap.add_argument("--years", type=float, default=2.0, help="ย้อนหลังกี่ปี")
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--end", type=str, default=None, help="วันสุดท้าย (YYYY-MM-DD)")
+    args = ap.parse_args()
+    generate(years=args.years, seed=args.seed,
+             end=dt.date.fromisoformat(args.end) if args.end else None)
 
 
 if __name__ == "__main__":

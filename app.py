@@ -14,7 +14,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retaildash import etl, fmt, metrics, storage, ui  # noqa: E402
+from retaildash import demo, etl, fmt, metrics, storage, ui  # noqa: E402
 from retaildash.config import CHANNEL_LABELS, SETTINGS  # noqa: E402
 from retaildash.views import (  # noqa: E402
     data_sources, forecast_view, monthly, overview, products, timing,
@@ -51,6 +51,24 @@ def load_data() -> pd.DataFrame:
     return storage.load_sales()
 
 
+def ensure_data_exists() -> None:
+    """เปิดครั้งแรกแล้วยังไม่มีข้อมูลเลย — สร้างข้อมูลตัวอย่างให้ใช้ได้ทันที
+
+    กรณีนี้เกิดบน Streamlit Community Cloud ที่ไม่มีไฟล์ข้อมูลติดมากับรีโพ
+    ถ้ามีไฟล์จริงอยู่แล้วจะข้ามไปเฉย ๆ
+    """
+    if st.session_state.get("_bootstrapped"):
+        return
+    st.session_state["_bootstrapped"] = True
+    try:
+        if demo.needs_bootstrap():
+            with st.spinner("เปิดครั้งแรก กำลังสร้างข้อมูลตัวอย่างให้ลองใช้ สักครู่..."):
+                demo.bootstrap()
+            st.cache_data.clear()
+    except Exception as exc:  # noqa: BLE001 — เปิดแอปให้ได้ก่อน แล้วค่อยบอกว่าพลาดตรงไหน
+        st.session_state["_bootstrap_error"] = str(exc)
+
+
 def auto_refresh_if_stale() -> None:
     """อัปเดตข้อมูลเองเมื่อข้อมูลเก่ากว่ารอบที่ตั้งไว้ — ทำครั้งเดียวต่อการเปิดแอป"""
     if st.session_state.get("_auto_checked"):
@@ -70,6 +88,10 @@ def sidebar(full: pd.DataFrame):
     with st.sidebar:
         st.markdown(f'<div class="rd-brand">{SETTINGS.shop_name}</div>'
                     '<div class="rd-brand-sub">แดชบอร์ดยอดขาย</div>', unsafe_allow_html=True)
+
+        if demo.is_demo():
+            st.markdown(ui.pill("ข้อมูลตัวอย่างสำหรับทดลองใช้", "warning"),
+                        unsafe_allow_html=True)
 
         info = storage.last_run()
         if info and info.get("finished_at") is not None:
@@ -126,10 +148,14 @@ def sidebar(full: pd.DataFrame):
 
 def main() -> None:
     ui.inject_css()
+    ensure_data_exists()
     auto_refresh_if_stale()
 
     full = load_data()
     page, start, end, channels, categories, label = sidebar(full)
+
+    if st.session_state.get("_bootstrap_error"):
+        st.warning(f"สร้างข้อมูลตัวอย่างไม่สำเร็จ: {st.session_state['_bootstrap_error']}")
 
     if st.session_state.get("_auto_error"):
         st.warning(f"อัปเดตข้อมูลอัตโนมัติไม่สำเร็จ: {st.session_state['_auto_error']} "
@@ -138,7 +164,8 @@ def main() -> None:
     if full.empty:
         ui.page_title("ยังไม่มีข้อมูล", "เริ่มด้วยการนำเข้าไฟล์ยอดขาย")
         ui.note('วางไฟล์ไว้ในโฟลเดอร์ <b>data/raw</b> แล้วสั่ง <code>python scripts/run_etl.py</code> '
-                'หรือสร้างข้อมูลตัวอย่างด้วย <code>python scripts/generate_demo_data.py</code>')
+                'หรือกดปุ่มอัปโหลดไฟล์ด้านล่าง · อยากลองเล่นก่อนให้สั่ง '
+                '<code>python scripts/generate_demo_data.py</code> เพื่อสร้างข้อมูลตัวอย่าง')
         data_sources.render(full)
         return
 
