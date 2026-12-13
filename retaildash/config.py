@@ -64,6 +64,9 @@ class Settings:
     """ตั้งค่าทั้งระบบ"""
 
     shop_name: str = field(default_factory=lambda: getenv("SHOP_NAME", "ร้านบ้านสวนค้าปลีก"))
+    # ตั้งชื่อร้านมาจาก Secrets ไหม — ถ้าตั้ง ค่านี้ต้องชนะค่าที่ร้านตั้งเองในแอปเสมอ
+    shop_name_from_secrets: bool = field(
+        default_factory=lambda: bool((getenv("SHOP_NAME", "") or "").strip()))
     # โลโก้ร้าน: ใส่ลิงก์รูปใน secrets หรืออัปโหลดไฟล์ที่หน้าข้อมูล (assets/shop-logo.*)
     shop_logo_url: str = field(default_factory=lambda: getenv("SHOP_LOGO_URL", "") or "")
     # รหัสผ่านเข้าแอป — ว่าง = ไม่ล็อก (ลิงก์ตัวอย่างผลงานเปิดดูได้เลย)

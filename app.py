@@ -124,7 +124,7 @@ def sidebar(full: pd.DataFrame):
         if logo:
             st.markdown(f'<img class="rd-logo" src="{logo}" alt="โลโก้ร้าน">',
                         unsafe_allow_html=True)
-        st.markdown(f'<div class="rd-brand">{SETTINGS.shop_name}</div>'
+        st.markdown(f'<div class="rd-brand">{ui.shop_name()}</div>'
                     '<div class="rd-brand-sub">แดชบอร์ดยอดขาย</div>', unsafe_allow_html=True)
 
         if demo.is_demo():

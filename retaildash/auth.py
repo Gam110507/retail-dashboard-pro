@@ -39,6 +39,8 @@ def login_gate() -> bool:
     """
     import streamlit as st  # import ภายในฟังก์ชัน เพื่อให้เทสต์ฝั่งตรรกะไม่ต้องพึ่ง UI
 
+    from . import ui
+
     if not is_enabled():
         return True
     if st.session_state.get(STATE_KEY):
@@ -46,7 +48,7 @@ def login_gate() -> bool:
 
     st.markdown(
         f'<div class="rd-login">'
-        f'<div class="rd-login-brand">{SETTINGS.shop_name}</div>'
+        f'<div class="rd-login-brand">{ui.shop_name()}</div>'
         f'<div class="rd-login-sub">แดชบอร์ดยอดขาย · สำหรับเจ้าของร้านเท่านั้น</div>'
         f'</div>', unsafe_allow_html=True)
 

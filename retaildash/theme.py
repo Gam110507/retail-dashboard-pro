@@ -213,7 +213,7 @@ span[data-baseweb="tag"] svg, span[data-baseweb="tag"] path { fill: %(accent_ink
 [data-testid="stFileUploaderDropzoneInstructions"] span,
 [data-testid="stFileUploaderDropzoneInstructions"] small { display: none !important; }
 [data-testid="stFileUploaderDropzoneInstructions"] > div::after {
-  content: "ลากไฟล์มาวางตรงนี้ · ไฟล์ละไม่เกิน 200MB (.csv .xlsx .xls)";
+  content: "ลากไฟล์มาวางตรงนี้ · ไฟล์ละไม่เกิน 200MB";
   font-size: 13px; color: %(secondary)s;
 }
 [data-testid="stFileUploader"] section button [data-testid="stMarkdownContainer"] { display: none !important; }

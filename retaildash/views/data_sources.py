@@ -8,8 +8,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from .. import demo, etl, fmt, storage, ui
-from ..config import ASSETS_DIR, CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
+from .. import branding, demo, etl, fmt, storage, ui
+from ..config import CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
 from ..theme import STATUS
 
 STATUS_TH = {"success": "สำเร็จ", "warning": "สำเร็จ มีคำเตือน", "error": "ผิดพลาด",
@@ -169,28 +169,47 @@ def render(full: pd.DataFrame) -> None:
 
 
 def _shop_identity() -> None:
-    """ให้ร้านใส่โลโก้ของตัวเองที่หัวเมนูข้างได้ — คนจ่ายเงินอยากเห็นว่าเป็นแดชบอร์ดของร้านตัวเอง"""
+    """ให้ร้านใส่โลโก้และชื่อร้านของตัวเองได้ — เก็บในฐานข้อมูล จึงไม่หายตอนแอปรีสตาร์ต"""
     with st.expander("โลโก้และชื่อร้าน"):
         current = ui.shop_logo_src()
         if current:
             st.markdown(f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
                         unsafe_allow_html=True)
-        st.caption(f"ชื่อร้านตอนนี้คือ “{SETTINGS.shop_name}” "
-                   "เปลี่ยนได้ที่ค่าตั้ง SHOP_NAME (หน้า Settings → Secrets ของแอป)")
+
+        if SETTINGS.shop_name_from_secrets:
+            st.caption(f"ชื่อร้านตอนนี้คือ “{ui.shop_name()}” "
+                       "ตั้งมาจากค่า SHOP_NAME (หน้า Settings → Secrets ของแอป) "
+                       "จึงแก้ที่นี่ไม่ได้")
+        else:
+            with st.form("shop_name_form"):
+                name = st.text_input("ชื่อร้าน", value=ui.shop_name())
+                if st.form_submit_button("บันทึกชื่อร้าน") and name.strip():
+                    branding.save_name(name)
+                    st.cache_data.clear()
+                    st.success("เปลี่ยนชื่อร้านแล้ว")
+                    st.rerun()
+
+        if SETTINGS.shop_logo_url:
+            st.caption("โลโก้ตอนนี้มาจากลิงก์ SHOP_LOGO_URL ใน Secrets "
+                       "ถ้าอยากอัปโหลดไฟล์เอง ให้เอาค่านั้นออกก่อน")
+            return
+
         logo = st.file_uploader("อัปโหลดโลโก้ (ไฟล์ .png .jpg .webp หรือ .svg)",
                                 type=["png", "jpg", "jpeg", "webp", "svg"],
                                 accept_multiple_files=False, key="logo_upload")
         if logo is not None:
-            ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-            for old in ASSETS_DIR.glob("shop-logo.*"):
-                old.unlink(missing_ok=True)
-            suffix = Path(logo.name).suffix.lower()
-            (ASSETS_DIR / f"shop-logo{suffix}").write_bytes(logo.getbuffer())
-            st.success("เปลี่ยนโลโก้แล้ว")
-            st.rerun()
-        if ui.shop_logo_path() and st.button("เอาโลโก้ออก"):
-            for old in ASSETS_DIR.glob("shop-logo.*"):
-                old.unlink(missing_ok=True)
+            try:
+                branding.save_logo(logo.getbuffer().tobytes(), logo.name)
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                st.cache_data.clear()
+                st.success("เปลี่ยนโลโก้แล้ว")
+                st.rerun()
+        st.caption("โลโก้กับชื่อร้านเก็บไว้ในฐานข้อมูล ไม่หายเวลาแอปรีสตาร์ตหรืออัปเดตโค้ด")
+        if branding.has_own_logo() and st.button("เอาโลโก้ออก"):
+            branding.clear_logo()
+            st.cache_data.clear()
             st.rerun()
 
 
