@@ -272,12 +272,14 @@ def _shop_identity() -> None:
             else:
                 with st.form("shop_name_form", border=False):
                     name = st.text_input("ชื่อร้าน", value=ui.shop_name())
+                    # คำอธิบายอยู่ใต้ช่องกรอกทันที ขอบซ้ายตรงกัน แล้วค่อยเป็นปุ่มบันทึก
+                    ui.caption("ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
+                    ui.spacer(10)
                     if st.form_submit_button("บันทึก") and name.strip():
                         branding.save_name(name)
                         st.cache_data.clear()
                         st.success("เปลี่ยนชื่อร้านแล้ว")
                         st.rerun()
-                ui.caption("ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
 
 
 def _demo_tools() -> None:
