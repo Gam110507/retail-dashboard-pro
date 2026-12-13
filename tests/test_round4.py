@@ -156,3 +156,84 @@ def test_ตารางสต๊อกเพิ่มเข้าไปโด�
 
     assert len(storage.load_sales(engine)) == 1
     assert len(storage.load_stock(engine)) == 1
+
+
+# ---------------------------------------------------------------- รอบที่ 5
+
+def test_วันที่ยังไม่จบเทียบเมื่อวานถึงเวลาเดียวกัน():
+    """วันล่าสุดมีข้อมูลถึงบ่าย 3 ต้องไม่เอาไปเทียบกับทั้งวันของเมื่อวาน"""
+    rows = []
+    for day, hours in [("2026-03-29", [10, 14, 20]), ("2026-03-30", [10, 14])]:
+        for i, hour in enumerate(hours):
+            rows.append({"order_id": f"{day}-{i}",
+                         "order_date": pd.Timestamp(day) + pd.Timedelta(hours=hour),
+                         "channel": "pos", "product_id": "SKU-1", "product_name": "กาแฟ",
+                         "category": "ของแห้ง", "qty": 1.0, "unit_price": 100.0,
+                         "discount": 0.0, "revenue": 100.0, "customer_id": "C1",
+                         "status": "completed"})
+    df = pd.DataFrame(rows)
+    out = metrics.today_vs_yesterday(df)
+
+    assert out["partial_day"] is True
+    assert out["revenue"] == pytest.approx(200)       # วันนี้ 2 บิล
+    assert out["prev_revenue"] == pytest.approx(200)  # เมื่อวานถึงบ่าย 2 ก็ 2 บิลเท่ากัน
+    assert out["delta_revenue"] == pytest.approx(0.0)  # ไม่ใช่ -33% แบบเทียบทั้งวัน
+
+
+def test_พยากรณ์รายสินค้าเป็นจำนวนชิ้นและหักของที่มีอยู่(sales):
+    from retaildash import forecast as fc_mod
+
+    future = pd.DataFrame({"พยากรณ์": [float(sales["revenue"].sum()) / 30] * 30})
+    on_hand = pd.DataFrame({"product_id": ["SKU-1"], "qty_on_hand": [5.0]})
+    out = fc_mod.forecast_units_by_product(sales, future, on_hand, lookback_days=30)
+
+    row = out[out["product_id"] == "SKU-1"].iloc[0]
+    assert row["forecast_units"] > 0
+    assert row["reorder_qty"] == pytest.approx(max(0.0, row["forecast_units"] - 5.0))
+    # สินค้าที่ไม่มีในไฟล์สต๊อก ให้ถือว่าไม่มีของ จึงต้องสั่งเท่าที่คาดว่าจะขายได้
+    other = out[out["product_id"] == "SKU-2"].iloc[0]
+    assert other["reorder_qty"] == pytest.approx(other["forecast_units"])
+
+
+def test_ไม่มีข้อมูลพอก็ไม่พัง(sales):
+    from retaildash import forecast as fc_mod
+
+    assert fc_mod.forecast_units_by_product(sales, pd.DataFrame()).empty
+    assert fc_mod.forecast_units_by_product(pd.DataFrame(), pd.DataFrame()).empty
+
+
+def test_ห้ามล้างข้อมูลถ้าไม่ได้ประกาศว่าเป็นข้อมูลตัวอย่าง(monkeypatch):
+    from retaildash import demo
+    from retaildash.config import SETTINGS
+
+    monkeypatch.setattr(SETTINGS, "demo_data", False)
+    with pytest.raises(RuntimeError):
+        demo.reseed()
+    assert demo.needs_reseed() is False
+
+
+def test_รู้ว่าข้อมูลตัวอย่างเป็นชุดเก่าจากเวลาขายของหน้าร้าน():
+    from retaildash import demo
+
+    def frame(hour: int) -> pd.DataFrame:
+        return pd.DataFrame([{"channel": "pos",
+                              "order_date": pd.Timestamp("2026-03-30") + pd.Timedelta(hours=hour),
+                              "revenue": 100.0, "qty": 1.0, "product_id": "SKU-1",
+                              "product_name": "กาแฟ", "order_id": "A1"}])
+
+    assert demo.is_outdated(frame(23)) is True     # หน้าร้านขายห้าทุ่ม = ชุดเก่า
+    assert demo.is_outdated(frame(14)) is False
+
+
+def test_แต่งสต๊อกตัวอย่างเฉพาะเมื่อเป็นข้อมูลตัวอย่าง(sales, tmp_path, monkeypatch):
+    from retaildash import demo
+
+    engine = storage.get_engine(f"sqlite:///{(tmp_path / 'demo.sqlite').as_posix()}")
+    storage.init_db(engine)
+    monkeypatch.setattr(demo, "MARKER", tmp_path / "no-marker")
+    monkeypatch.setattr(demo.SETTINGS, "demo_data", False)
+    assert demo.ensure_sample_stock(sales, engine) == 0        # ร้านจริง — ไม่แตะ
+
+    monkeypatch.setattr(demo.SETTINGS, "demo_data", True)
+    assert demo.ensure_sample_stock(sales, engine) > 0         # ข้อมูลตัวอย่าง — แต่งให้
+    assert demo.ensure_sample_stock(sales, engine) == 0        # มีแล้วไม่ทับซ้ำ

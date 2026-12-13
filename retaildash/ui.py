@@ -11,7 +11,37 @@ from dataclasses import dataclass
 import streamlit as st
 
 from . import fmt
+from .config import ASSETS_DIR, SETTINGS
 from .theme import CSS, DIRECTION, INK, STATUS
+
+#: ไฟล์โลโก้ที่ร้านอัปโหลดเองจากหน้าข้อมูล (นามสกุลไหนก็ได้ในนี้)
+LOGO_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".svg")
+
+
+def shop_logo_path():
+    """ไฟล์โลโก้ที่ร้านอัปโหลดไว้ (ถ้ามี)"""
+    for suffix in LOGO_SUFFIXES:
+        path = ASSETS_DIR / f"shop-logo{suffix}"
+        if path.exists():
+            return path
+    return None
+
+
+def shop_logo_src() -> str:
+    """ที่อยู่รูปโลโก้สำหรับใส่ใน <img> — ลิงก์จาก secrets หรือไฟล์ที่อัปโหลดไว้
+
+    ไม่มีโลโก้ก็ไม่เป็นไร เมนูข้างจะแสดงแค่ชื่อร้านซึ่งดูดีอยู่แล้ว
+    """
+    if SETTINGS.shop_logo_url:
+        return html.escape(SETTINGS.shop_logo_url, quote=True)
+    path = shop_logo_path()
+    if not path:
+        return ""
+    import base64  # noqa: PLC0415 — ใช้เฉพาะตอนมีไฟล์โลโก้จริง
+
+    mime = "image/svg+xml" if path.suffix == ".svg" else f"image/{path.suffix.lstrip('.')}"
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{data}"
 
 
 def inject_css() -> None:

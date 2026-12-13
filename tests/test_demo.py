@@ -17,6 +17,9 @@ from scripts.generate_demo_data import generate  # noqa: E402
 def test_is_demo_reads_marker_file(tmp_path: Path, monkeypatch) -> None:
     marker = tmp_path / ".demo-data"
     monkeypatch.setattr(demo, "MARKER", marker)
+    # ตัดอีกสองทางออกก่อน (ค่าตั้ง DEMO_DATA และค่าที่จำไว้ในฐานข้อมูล) เพื่อทดสอบเฉพาะไฟล์หมายเหตุ
+    monkeypatch.setattr(demo.SETTINGS, "demo_data", False)
+    monkeypatch.setattr(demo.storage, "get_meta", lambda *a, **k: None)
     assert demo.is_demo() is False
     marker.write_text("x", encoding="utf-8")
     assert demo.is_demo() is True

@@ -8,8 +8,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from .. import etl, fmt, storage, ui
-from ..config import CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
+from .. import demo, etl, fmt, storage, ui
+from ..config import ASSETS_DIR, CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
 from ..theme import STATUS
 
 STATUS_TH = {"success": "สำเร็จ", "warning": "สำเร็จ มีคำเตือน", "error": "ผิดพลาด",
@@ -77,6 +77,9 @@ def render(full: pd.DataFrame) -> None:
         for file in uploaded:
             Path(RAW_DIR / file.name).write_bytes(file.getbuffer())
         st.success(f"บันทึกแล้ว {len(uploaded)} ไฟล์ — กด “อัปเดตตอนนี้” เพื่อรวมเข้าระบบ")
+
+    _shop_identity()
+    _demo_tools()
 
     ui.section("ตรวจคุณภาพข้อมูล")
     checks = etl.quality_checks(full)
@@ -163,3 +166,49 @@ def render(full: pd.DataFrame) -> None:
                 "เพิ่มใหม่": hist["rows_new"].map(lambda v: f"{int(v):,}" if pd.notna(v) else "—"),
                 "ผล": hist["status"].map(lambda s: STATUS_TH.get(s, s)),
             }), use_container_width=True, hide_index=True)
+
+
+def _shop_identity() -> None:
+    """ให้ร้านใส่โลโก้ของตัวเองที่หัวเมนูข้างได้ — คนจ่ายเงินอยากเห็นว่าเป็นแดชบอร์ดของร้านตัวเอง"""
+    with st.expander("โลโก้และชื่อร้าน"):
+        current = ui.shop_logo_src()
+        if current:
+            st.markdown(f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
+                        unsafe_allow_html=True)
+        st.caption(f"ชื่อร้านตอนนี้คือ “{SETTINGS.shop_name}” "
+                   "เปลี่ยนได้ที่ค่าตั้ง SHOP_NAME (หน้า Settings → Secrets ของแอป)")
+        logo = st.file_uploader("อัปโหลดโลโก้ (ไฟล์ .png .jpg .webp หรือ .svg)",
+                                type=["png", "jpg", "jpeg", "webp", "svg"],
+                                accept_multiple_files=False, key="logo_upload")
+        if logo is not None:
+            ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+            for old in ASSETS_DIR.glob("shop-logo.*"):
+                old.unlink(missing_ok=True)
+            suffix = Path(logo.name).suffix.lower()
+            (ASSETS_DIR / f"shop-logo{suffix}").write_bytes(logo.getbuffer())
+            st.success("เปลี่ยนโลโก้แล้ว")
+            st.rerun()
+        if ui.shop_logo_path() and st.button("เอาโลโก้ออก"):
+            for old in ASSETS_DIR.glob("shop-logo.*"):
+                old.unlink(missing_ok=True)
+            st.rerun()
+
+
+def _demo_tools() -> None:
+    """ปุ่มสร้างข้อมูลตัวอย่างใหม่ — ขึ้นเฉพาะฐานที่ประกาศว่าเป็นข้อมูลตัวอย่าง (DEMO_DATA=1)"""
+    if not SETTINGS.demo_data:
+        return
+    with st.expander("ข้อมูลตัวอย่าง (สำหรับลิงก์โชว์ผลงาน)"):
+        st.caption("ฐานข้อมูลนี้ตั้งค่า DEMO_DATA ไว้ จึงสร้างข้อมูลตัวอย่างชุดใหม่ทับได้ "
+                   "ถ้าเป็นข้อมูลของร้านจริง ให้เอาค่านี้ออกจาก Secrets")
+        if st.button("สร้างข้อมูลตัวอย่างใหม่", type="secondary"):
+            with st.spinner("กำลังสร้างข้อมูลตัวอย่างชุดใหม่..."):
+                try:
+                    report = demo.reseed()
+                except Exception as exc:  # noqa: BLE001
+                    st.error(f"สร้างไม่สำเร็จ: {exc}")
+                else:
+                    st.cache_data.clear()
+                    st.session_state["_last_update_msg"] = (
+                        f"สร้างข้อมูลตัวอย่างใหม่แล้ว {report.rows_new:,} รายการ")
+                    st.rerun()

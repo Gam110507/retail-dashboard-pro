@@ -196,24 +196,30 @@ def best_day_summary(df: pd.DataFrame) -> dict:
 
 
 def today_vs_yesterday(df: pd.DataFrame) -> dict:
-    """ยอดของวันล่าสุดในข้อมูล เทียบกับวันก่อนหน้า
+    """ยอดของวันล่าสุดในข้อมูล เทียบกับเมื่อวาน **ถึงเวลาเดียวกัน**
 
-    "วันนี้" คือ **วันล่าสุดที่มีข้อมูล** ไม่ใช่วันที่ตามนาฬิกาเสมอไป (ข้อมูลตัวอย่าง หรือ
-    ไฟล์ที่ยังไม่ได้อัปเดตวันนี้) ฟังก์ชันจึงคืน `is_today` มาด้วย ให้หน้าจอเขียนกำกับได้ตรงความจริง
+    "วันนี้" คือวันล่าสุดที่มีข้อมูล ไม่ใช่วันที่ตามนาฬิกาเสมอไป (ข้อมูลตัวอย่าง หรือไฟล์ที่ยัง
+    ไม่ได้อัปเดตวันนี้) จึงคืน `is_today` มาด้วย ให้หน้าจอเขียนกำกับได้ตรงความจริง
+
+    วันที่ยังไม่จบจะดูยอดตกเสมอถ้าเอาไปเทียบทั้งวันของเมื่อวาน ฟังก์ชันนี้จึงตัดเมื่อวาน
+    ที่เวลาเดียวกันก่อนเทียบ — หลักเดียวกับ `mtd_compare` ที่ตัดวันให้เท่ากันก่อนเทียบเดือน
     """
     if df.empty:
         return {}
-    day = df["order_date"].max().normalize()
+    as_of = df["order_date"].max()
+    day = as_of.normalize()
     prev_day = day - pd.Timedelta(days=1)
+    prev_as_of = as_of - pd.Timedelta(days=1)
 
-    def pack(d: pd.Timestamp) -> tuple[float, int]:
-        mask = (df["order_date"] >= d) & (df["order_date"] < d + pd.Timedelta(days=1))
-        frame = df.loc[mask]
-        return float(frame["revenue"].sum()), int(frame["order_id"].nunique())
+    def pack(start: pd.Timestamp, end: pd.Timestamp) -> tuple[float, int, float]:
+        frame = df[(df["order_date"] >= start) & (df["order_date"] <= end)]
+        revenue = float(frame["revenue"].sum())
+        orders = int(frame["order_id"].nunique())
+        return revenue, orders, (revenue / orders if orders else 0.0)
 
-    revenue, orders = pack(day)
-    prev_revenue, prev_orders = pack(prev_day)
-    has_prev = bool((df["order_date"].min().normalize() <= prev_day))
+    revenue, orders, basket = pack(day, as_of)
+    prev_revenue, prev_orders, prev_basket = pack(prev_day, prev_as_of)
+    has_prev = bool(df["order_date"].min().normalize() <= prev_day)
 
     def change(now: float, before: float) -> float | None:
         if not has_prev or not before:
@@ -222,14 +228,20 @@ def today_vs_yesterday(df: pd.DataFrame) -> dict:
 
     return {
         "date": day,
+        "as_of": as_of,
+        # ยังไม่จบวัน = บิลสุดท้ายยังไม่ถึงช่วงปิดร้าน จึงต้องบอกคนอ่านว่าเทียบถึงกี่โมง
+        "partial_day": bool(as_of.hour < 21),
         "is_today": bool(day == pd.Timestamp.today().normalize()),
         "revenue": revenue,
         "orders": orders,
+        "basket": basket,
         "prev_date": prev_day,
         "prev_revenue": prev_revenue,
         "prev_orders": prev_orders,
+        "prev_basket": prev_basket,
         "delta_revenue": change(revenue, prev_revenue),
         "delta_orders": change(orders, prev_orders),
+        "delta_basket": change(basket, prev_basket),
     }
 
 

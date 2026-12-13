@@ -16,7 +16,8 @@ def _run_backtest(daily: pd.Series, horizon: int, folds: int):
     return fc_mod.backtest(daily, horizon=horizon, folds=folds)
 
 
-def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
+def render(full: pd.DataFrame, horizon_default: int = 30,
+           stock: pd.DataFrame | None = None) -> None:
     ui.page_title("พยากรณ์ยอดขาย", "ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับตัวกรองในเมนูข้าง")
 
     daily = metrics.daily_revenue(full)
@@ -83,18 +84,29 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                         config=charts.PLOTLY_CONFIG)
         ui.caption("วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์")
     with right:
-        ui.section("คาดว่าสินค้าไหนจะขายได้เท่าไร")
-        by_product = fc_mod.forecast_by_product(full, fc)
-        if not by_product.empty:
+        ui.section(f"ควรสั่งของเท่าไรสำหรับ {horizon} วันข้างหน้า")
+        by_product = fc_mod.forecast_units_by_product(full, fc, stock)
+        if by_product.empty:
+            ui.note("ยังคำนวณไม่ได้ ต้องมียอดขายย้อนหลังอย่างน้อย 90 วัน")
+        else:
+            has_stock = by_product["qty_on_hand"].notna().any()
             product_table = pd.DataFrame({
-                "สินค้า": by_product["สินค้า"],
-                "ส่วนแบ่งล่าสุด": by_product["ส่วนแบ่งล่าสุด"].map(lambda v: fmt.pct(v)),
-                f"ใน {horizon} วัน": by_product["ยอดพยากรณ์ในงวด"].map(fmt.baht),
+                "สินค้า": by_product["product_name"],
+                f"คาดว่าจะขายได้ ({horizon} วัน)":
+                    by_product["forecast_units"].map(lambda v: f"{v:,.0f} ชิ้น"),
             })
-            st.dataframe(ui.style_numbers(product_table,
-                                          right_cols=["ส่วนแบ่งล่าสุด", f"ใน {horizon} วัน"]),
-                         use_container_width=True, hide_index=True)
-            ui.caption("ประมาณจากส่วนแบ่ง 90 วันล่าสุด ควรใช้คู่กับความรู้หน้าร้าน")
+            if has_stock:
+                product_table["คงเหลือ"] = by_product["qty_on_hand"].map(
+                    lambda v: "—" if pd.isna(v) else f"{v:,.0f} ชิ้น")
+                product_table["ควรสั่งเพิ่ม"] = by_product["reorder_qty"].map(
+                    lambda v: f"{v:,.0f} ชิ้น")
+            st.dataframe(product_table, use_container_width=True, hide_index=True)
+            if has_stock:
+                ui.caption("จำนวนชิ้นที่คาดว่าจะขายได้ หักของที่มีอยู่แล้ว · "
+                           "ของที่จะหมดก่อนใครดูได้ที่หน้าสินค้าขายดี")
+            else:
+                ui.caption("ยังไม่มีข้อมูลของคงเหลือ ส่งไฟล์สต๊อกที่หน้าข้อมูลแล้วจะบอกได้ว่า"
+                           "ควรสั่งเพิ่มกี่ชิ้น")
 
     with st.expander("รายละเอียดเชิงเทคนิค — วิธีวัดความแม่นและเทียบกับวิธีอื่น"):
         st.markdown("**เทียบกับวิธีเดาแบบเดิม** แท่งสั้นกว่าคือแม่นกว่า "

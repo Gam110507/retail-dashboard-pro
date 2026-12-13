@@ -1,7 +1,7 @@
 """สี ฟอนต์ และ CSS ของแดชบอร์ด — ทำตาม DESIGN.md
 
-กฎย่อ: อินดิโกคือสิ่งที่ต้องดู เทาอมฟ้าคือบริบท เขียว/แดงใช้เฉพาะบอกยอดขึ้น/ลง
-มุมโค้งมี 2 ค่า (การ์ด 18px · ปุ่ม 12px) และเงาค่าเดียวทั้งแอป
+กฎย่อ: เขียวเข้มคือสิ่งที่ต้องดู เทาอุ่นคือบริบท เขียว/แดงใช้เฉพาะบอกยอดขึ้น/ลง
+มุมโค้งมี 2 ค่า (การ์ด 14px · ปุ่ม 10px) และไม่มีเงา
 """
 
 from __future__ import annotations
@@ -44,10 +44,11 @@ SEQUENTIAL = ["#F3F7F4", "#DCEAE3", "#B8D6CA", "#8ABCAA", "#56A088", "#166D5B", 
 
 #: สีประจำช่องทาง — ใช้สีที่คนจำได้จากแบรนด์จริง จะได้ไม่ต้องอ่าน legend
 #: ผูกกับช่องทาง ไม่ใช่กับอันดับ สีจึงไม่สลับเมื่ออันดับเปลี่ยน
+#: สีนุ่มลงจากสีแบรนด์จริงหนึ่งขั้น เพื่อให้อยู่ร่วมกับธีมเขียวได้โดยไม่ตีกัน
 CHANNEL_COLORS = {
-    "pos": "#3F4044",       # หน้าร้าน — เทาเข้ม
-    "shopee": "#EE4D2D",    # ส้ม Shopee
-    "lazada": "#0F146D",    # กรมท่า Lazada
+    "pos": "#166D5B",       # หน้าร้าน — เขียวเข้มของแอป (ช่องทางหลักของร้าน)
+    "shopee": "#E8674A",    # ส้ม Shopee แบบนุ่มลง
+    "lazada": "#4A55A2",    # น้ำเงิน Lazada แบบกลาง ๆ
     "excel": NEUTRALS[1],
 }
 
@@ -99,9 +100,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 .rd-title { font-size: 28px; font-weight: 700; color: %(primary)s; margin: 0 0 4px; letter-spacing: -.015em; }
 .rd-sub { font-size: 14px; color: %(secondary)s; margin: 0 0 10px; }
 /* ข้อสรุปของหน้า หนึ่งประโยค อยู่ใต้ชื่อหน้า แทนกล่องสรุปท้ายหน้า */
-.rd-headline { font-size: 17px; font-weight: 600; color: %(primary)s; line-height: 1.55;
-  margin: 0 0 26px; max-width: 70ch; }
-.rd-headline b { color: %(accent)s; font-weight: 700; }
+.rd-headline { font-size: 17px; font-weight: 500; color: %(primary)s; line-height: 1.55;
+  margin: 0 0 26px; max-width: 720px; }
+.rd-headline b { color: %(accent)s; font-weight: 600; }
 .rd-section { font-size: 17px; font-weight: 600; color: %(primary)s; margin: 40px 0 16px; }
 .rd-section + .rd-section-note { margin-top: -10px; }
 .rd-section-note, .rd-caption { font-size: 12.5px; color: %(secondary)s; margin: 0 0 16px; }
@@ -168,11 +169,17 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 [data-testid="stDataFrame"] * { font-family: %(font)s !important; }
 
 /* ---------- ส่วนขยาย ---------- */
+/* ไม่มีกรอบ เหลือเส้นคั่นบาง ๆ กับลูกศร — กล่องสี่เหลี่ยมซ้อนกันหลายใบคือสิ่งที่ทำให้ดูเป็นเทมเพลต */
 [data-testid="stExpander"] {
-  border: 1px solid %(border)s !important; border-radius: %(radius_card)s !important;
-  background: %(surface)s; margin-top: 16px;
+  border: none !important; border-top: 1px solid %(border)s !important;
+  border-radius: 0 !important; background: transparent !important; margin-top: 0;
 }
-[data-testid="stExpander"] summary { font-size: 14px; font-weight: 500; color: %(primary)s; }
+[data-testid="stExpander"] details { border: none !important; background: transparent !important; }
+[data-testid="stExpander"] summary {
+  font-size: 14px; font-weight: 500; color: %(secondary)s; padding: 12px 0 !important;
+}
+[data-testid="stExpander"] summary:hover { color: %(accent)s; }
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] { padding: 0 0 12px !important; }
 
 /* ---------- ปุ่มและอินพุต ---------- */
 .stButton > button {
@@ -188,10 +195,17 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
   border-radius: %(radius_control)s !important; border-color: %(border)s !important;
   background: %(surface)s !important;
 }
-.stMultiSelect span[data-baseweb="tag"] {
-  background: %(accent_soft)s !important; color: %(accent_ink)s !important; border-radius: 8px !important;
+/* ป้ายช่องทางในเมนูข้าง — พื้นอ่อนตัวหนังสือเขียว พื้นเขียวเข้ม 3 แถวดูหนักเกินไป */
+[data-testid="stMultiSelectTagsContainer"] span,
+.stMultiSelect span[data-baseweb="tag"], span[data-baseweb="tag"] {
+  background: #E6F0ED !important; color: %(accent_ink)s !important; border-radius: 8px !important;
+  border: none !important; font-weight: 500;
 }
-.stMultiSelect span[data-baseweb="tag"] svg { fill: %(accent_ink)s !important; }
+[data-testid="stMultiSelectTagsContainer"] span,
+span[data-baseweb="tag"] span { color: %(accent_ink)s !important; }
+[data-testid="stMultiSelectTagsContainer"] svg,
+[data-testid="stMultiSelectTagsContainer"] path,
+span[data-baseweb="tag"] svg, span[data-baseweb="tag"] path { fill: %(accent_ink)s !important; }
 [data-testid="stFileUploader"] section {
   border-radius: %(radius_card)s; border: 1px dashed %(border)s; background: %(surface)s;
 }
@@ -220,6 +234,7 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 /* ---------- เมนูข้าง ---------- */
 section[data-testid="stSidebar"] { background: %(page)s; border-right: 1px solid %(border)s; }
 section[data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }
+.rd-logo { max-width: 120px; max-height: 52px; margin-bottom: 10px; display: block; }
 .rd-brand { font-size: 17px; font-weight: 700; color: %(primary)s; line-height: 1.3; }
 .rd-brand-sub { font-size: 12.5px; color: %(secondary)s; margin: 2px 0 14px; }
 .rd-side-label { font-size: 11.5px; font-weight: 600; color: %(secondary)s; letter-spacing: .06em;
@@ -249,10 +264,13 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .block-container { padding: 3.25rem 1rem 3rem; }   /* เว้นที่ให้ปุ่มเมนูลอยด้านบน */
   .rd-title { font-size: 22px; }
   .rd-sub { font-size: 13px; margin-bottom: 18px; }
-  .rd-kpi { padding: 15px 16px; }
+  .rd-kpi { padding: 16px; }
   .rd-kpi-value { font-size: 26px; }
-  .rd-kpi-value.is-text { font-size: 18px; }
-  .rd-kpis { gap: 10px; grid-template-columns: 1fr; }   /* คอลัมน์เดียว ไม่ตกบรรทัดเป็น 2+1 */
+  .rd-kpi-value.is-text { font-size: 16px; }
+  .rd-kpi-label { font-size: 12px; }
+  .rd-kpi-delta, .rd-kpi-meta { font-size: 11.5px; }
+  /* 2x2 — เห็นการ์ดครบในจอเดียว ไม่ต้องเลื่อนผ่าน 6 ใบกว่าจะถึงกราฟ */
+  .rd-kpis, .rd-kpis-narrow { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* คอลัมน์ที่ตกบรรทัดบนมือถือ ไม่ต้องเว้นห่างเท่ากับตอนวางเรียงกันบนจอคอม */
   [data-testid="stHorizontalBlock"] { gap: 0.85rem !important; }
   .rd-section { font-size: 16px; margin: 28px 0 12px; }

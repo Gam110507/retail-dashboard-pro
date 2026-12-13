@@ -12,13 +12,34 @@ from ..theme import DIRECTION
 COVER_DAYS = 10
 
 
+@st.cache_data(ttl=600, show_spinner=False)
+def _all_products(df: pd.DataFrame) -> pd.DataFrame:
+    """อันดับสินค้าทั้งหมด — cache ไว้ เพราะหน้านี้เรียกใช้ซ้ำหลายจุดในรอบเดียว"""
+    return metrics.top_products(df, n=10_000)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _rising_falling(df: pd.DataFrame, days: int) -> pd.DataFrame:
+    return metrics.rising_falling(df, days=days)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _low_stock(df: pd.DataFrame, stock: pd.DataFrame, cover_days: int) -> pd.DataFrame:
+    return metrics.low_stock(df, stock, days=28, cover_days=cover_days, limit=8)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _category_mix(df: pd.DataFrame) -> pd.DataFrame:
+    return metrics.category_mix(df)
+
+
 def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = None) -> None:
     ui.page_title("สินค้าขายดี", period_label)
     if df.empty:
         st.warning("ไม่มีข้อมูลในช่วงที่เลือก")
         return
 
-    all_products = metrics.top_products(df, n=10_000)
+    all_products = _all_products(df)
     n80 = int((all_products["cum_share"] < 0.8).sum() + 1)
     total_skus = len(all_products)
     top_one = all_products.iloc[0]
@@ -35,6 +56,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         ui.Kpi("สินค้าที่ขายได้", f"{total_skus} ตัว", note="ในช่วงที่เลือก"),
     ])
 
+    ui.spacer(24)       # การ์ดกับแถวตัวเลือกชิดกันเกินไป
     c1, c2, _ = st.columns([1, 1.5, 2])
     with c1:
         top_n = st.selectbox("แสดงกี่อันดับ", [5, 10, 15, 20], index=1)
@@ -42,14 +64,15 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         rank_by = st.radio("เรียงตาม", ["revenue", "qty"], index=0,
                            format_func=lambda v: "ยอดขาย" if v == "revenue" else "จำนวนชิ้น",
                            horizontal=True)
-    top = metrics.top_products(df, n=top_n, by=rank_by)
+    top = (all_products.sort_values(rank_by, ascending=False).head(top_n)
+           if rank_by in all_products.columns else metrics.top_products(df, n=top_n, by=rank_by))
 
     ui.section(f"อันดับสินค้าขายดี {top_n} อันดับแรก")
     st.plotly_chart(charts.top_product_bars(top), use_container_width=True,
                     config=charts.PLOTLY_CONFIG)
 
     ui.section("ยอดขายตามหมวด")
-    st.plotly_chart(charts.category_bars(metrics.category_mix(df)),
+    st.plotly_chart(charts.category_bars(_category_mix(df)),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
 
     with st.expander("ต้องดูแลสินค้ากี่ตัวถึงจะคุมยอดได้ 80%"):
@@ -60,7 +83,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
     _low_stock_section(df, stock)
 
     ui.section("มาแรงและยอดตก", "เทียบ 28 วันล่าสุด กับ 28 วันก่อนหน้า")
-    rf = metrics.rising_falling(df, days=28)
+    rf = _rising_falling(df, 28)
     if rf.empty:
         st.info("ช่วงที่เลือกสั้นเกินกว่าจะเทียบ 28 วันสองช่วง ลองขยายช่วงวันที่")
     else:
@@ -96,7 +119,7 @@ def _low_stock_section(df: pd.DataFrame, stock: pd.DataFrame | None) -> None:
                 'และมีคอลัมน์ รหัสสินค้า · สินค้า · คงเหลือ) แล้วหน้านี้จะบอกว่าควรสั่งอะไรก่อน')
         return
 
-    low = metrics.low_stock(df, stock, days=28, cover_days=COVER_DAYS, limit=8)
+    low = _low_stock(df, stock, COVER_DAYS)
     if low.empty:
         ui.note(f'ของพอขายได้เกิน <b>{COVER_DAYS} วัน</b> ทุกตัวที่ขายอยู่ ยังไม่ต้องรีบสั่งเพิ่ม')
         return

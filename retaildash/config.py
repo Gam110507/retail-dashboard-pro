@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
+ASSETS_DIR = ROOT / "assets"
 
 # สคีมากลางที่ทุกแหล่งข้อมูลต้องแปลงมาให้เหมือนกัน
 CANONICAL_COLUMNS = [
@@ -63,8 +64,13 @@ class Settings:
     """ตั้งค่าทั้งระบบ"""
 
     shop_name: str = field(default_factory=lambda: getenv("SHOP_NAME", "ร้านบ้านสวนค้าปลีก"))
+    # โลโก้ร้าน: ใส่ลิงก์รูปใน secrets หรืออัปโหลดไฟล์ที่หน้าข้อมูล (assets/shop-logo.*)
+    shop_logo_url: str = field(default_factory=lambda: getenv("SHOP_LOGO_URL", "") or "")
     # รหัสผ่านเข้าแอป — ว่าง = ไม่ล็อก (ลิงก์ตัวอย่างผลงานเปิดดูได้เลย)
     app_password: str = field(default_factory=lambda: getenv("APP_PASSWORD", "") or "")
+    # "1" = ฐานข้อมูลนี้เป็นข้อมูลตัวอย่าง แอปจึงสร้างใหม่ทับได้ · ไม่ตั้ง = ห้ามลบอะไรทั้งสิ้น
+    demo_data: bool = field(default_factory=lambda: (getenv("DEMO_DATA", "") or "").strip()
+                            in {"1", "true", "True", "yes"})
     # ว่าง = ใช้ SQLite ในเครื่อง (ทำให้ deploy ฟรีบน Streamlit Cloud ได้ทันที)
     database_url: str = field(default_factory=lambda: getenv("DATABASE_URL", "") or "")
     sqlite_path: Path = field(default_factory=lambda: PROCESSED_DIR / "retail.sqlite")

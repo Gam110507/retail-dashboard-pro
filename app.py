@@ -66,10 +66,16 @@ def load_data() -> pd.DataFrame:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def load_stock() -> pd.DataFrame:
-    """ของคงเหลือ — ร้านที่ยังไม่เคยส่งไฟล์สต๊อกมาจะได้ตารางว่าง ไม่ใช่ error"""
+def load_stock(sales: pd.DataFrame) -> pd.DataFrame:
+    """ของคงเหลือ — ร้านที่ยังไม่เคยส่งไฟล์สต๊อกมาจะได้ตารางว่าง ไม่ใช่ error
+
+    ถ้าเป็นฐานข้อมูลตัวอย่างและยังไม่มีสต๊อกเลย จะแต่งให้เองหนึ่งครั้ง (ของร้านจริงไม่แตะ)
+    """
     try:
-        return storage.load_stock()
+        current = storage.load_stock()
+        if current.empty and demo.ensure_sample_stock(sales):
+            current = storage.load_stock()
+        return current
     except Exception:  # noqa: BLE001 — ฟีเจอร์เสริม ห้ามทำให้แดชบอร์ดเปิดไม่ได้
         return pd.DataFrame()
 
@@ -87,6 +93,11 @@ def ensure_data_exists() -> None:
         if demo.needs_bootstrap():
             with st.spinner("เปิดครั้งแรก กำลังสร้างข้อมูลตัวอย่างให้ลองใช้ สักครู่..."):
                 demo.bootstrap()
+            st.cache_data.clear()
+        elif demo.needs_reseed():
+            # ฐานที่ประกาศว่าเป็นข้อมูลตัวอย่าง และข้อมูลยังเป็นชุดเก่า — สร้างใหม่ให้ตรงของจริง
+            with st.spinner("กำลังปรับข้อมูลตัวอย่างให้เป็นชุดใหม่ สักครู่..."):
+                demo.reseed()
             st.cache_data.clear()
     except Exception as exc:  # noqa: BLE001 — เปิดแอปให้ได้ก่อน แล้วค่อยบอกว่าพลาดตรงไหน
         st.session_state["_bootstrap_error"] = str(exc)
@@ -109,6 +120,10 @@ def auto_refresh_if_stale() -> None:
 
 def sidebar(full: pd.DataFrame):
     with st.sidebar:
+        logo = ui.shop_logo_src()
+        if logo:
+            st.markdown(f'<img class="rd-logo" src="{logo}" alt="โลโก้ร้าน">',
+                        unsafe_allow_html=True)
         st.markdown(f'<div class="rd-brand">{SETTINGS.shop_name}</div>'
                     '<div class="rd-brand-sub">แดชบอร์ดยอดขาย</div>', unsafe_allow_html=True)
 
@@ -211,13 +226,13 @@ def main() -> None:
     if target == "overview":
         overview.render(scoped, entity, label)
     elif target == "products":
-        products.render(scoped, label, load_stock())
+        products.render(scoped, label, load_stock(full))
     elif target == "timing":
         timing.render(scoped, label)
     elif target == "monthly":
         monthly.render(scoped, entity, label)
     elif target == "forecast":
-        forecast_view.render(full, SETTINGS.forecast_horizon_days)
+        forecast_view.render(full, SETTINGS.forecast_horizon_days, load_stock(full))
     else:
         data_sources.render(full)
 

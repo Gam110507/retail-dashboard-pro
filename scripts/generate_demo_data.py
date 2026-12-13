@@ -121,7 +121,11 @@ def build_orders(start: dt.date, end: dt.date, rng: np.random.Generator) -> pd.D
                     disc = 0.0
                     if rng.random() < (0.28 if channel != "pos" else 0.10):
                         disc = round(price * qty * rng.choice([0.05, 0.10, 0.15]), 2)
-                    hour = int(np.clip(rng.normal(14 if channel == "pos" else 20, 3), 7, 23))
+                    # หน้าร้านเปิด 9:00–21:00 เท่านั้น · ออนไลน์สั่งดึกได้แต่เบาลงตามจริง
+                    if channel == "pos":
+                        hour = int(np.clip(rng.normal(14.5, 2.8), 9, 20))
+                    else:
+                        hour = int(np.clip(rng.normal(19.5, 3.2), 8, 23))
                     rows.append({
                         "order_id": f"{channel[:2].upper()}{d:%y%m%d}-{order_seq:06d}",
                         "order_date": dt.datetime.combine(d, dt.time(hour, int(rng.integers(0, 60)))),

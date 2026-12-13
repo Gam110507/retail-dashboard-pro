@@ -293,23 +293,46 @@ def forecast(series: pd.Series, horizon: int = HORIZON, bt: Backtest | None = No
     })
 
 
-def forecast_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
-                        lookback_days: int = 90, top_n: int = 8) -> pd.DataFrame:
-    """กระจายยอดพยากรณ์รวมลงรายสินค้า ตามส่วนแบ่งยอดขาย N วันล่าสุด
+def forecast_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
+                              stock: pd.DataFrame | None = None,
+                              lookback_days: int = 90, top_n: int = 10) -> pd.DataFrame:
+    """คาดว่าสินค้าแต่ละตัวจะขายได้ **กี่ชิ้น** ในงวดข้างหน้า และควรสั่งเพิ่มกี่ชิ้น
 
-    เป็นการประมาณแบบตรงไปตรงมา (ไม่ได้ฝึกโมเดลแยกรายตัว) เพราะสินค้าแต่ละตัว
-    มีข้อมูลน้อยเกินกว่าจะฝึกแยกได้แม่นกว่านี้ — ระบุไว้ตรง ๆ จะดีกว่าทำเป็นแม่น
+    ของเดิมกระจายเป็น "บาท" ซึ่งเอาไปสั่งของไม่ได้ รอบนี้จึงคิดเป็นชิ้น
+      1. หาอัตราขายต่อวันของสินค้าแต่ละตัวจาก `lookback_days` วันล่าสุด (หน่วยเป็นชิ้น)
+      2. คูณด้วยอัตราโต = ยอดพยากรณ์ต่อวัน ÷ ยอดขายจริงต่อวันในช่วงเดียวกัน
+      3. คูณด้วยจำนวนวันในงวดพยากรณ์ → จำนวนชิ้นที่คาดว่าจะขายได้
+      4. หักของที่มีอยู่ → ควรสั่งเพิ่มกี่ชิ้น
+
+    ยังเป็นการ**กระจายจากยอดรวม** ไม่ใช่โมเดลแยกรายสินค้า (ข้อมูลรายตัวน้อยเกินกว่าจะแม่นกว่านี้)
+    ระบุไว้ตรง ๆ ดีกว่าทำให้ดูแม่นเกินจริง
     """
+    cols = ["product_id", "product_name", "per_day", "forecast_units",
+            "qty_on_hand", "reorder_qty"]
     if df.empty or total_forecast.empty:
-        return pd.DataFrame()
-    cutoff = df["order_date"].max() - pd.Timedelta(days=lookback_days)
-    recent = df[df["order_date"] >= cutoff]
-    share = recent.groupby("product_name")["revenue"].sum()
-    share = (share / share.sum()).sort_values(ascending=False).head(top_n)
-    total = float(total_forecast["พยากรณ์"].sum())
-    out = pd.DataFrame({
-        "สินค้า": share.index,
-        "ส่วนแบ่งล่าสุด": share.to_numpy(),
-        "ยอดพยากรณ์ในงวด": share.to_numpy() * total,
-    })
-    return out.reset_index(drop=True)
+        return pd.DataFrame(columns=cols)
+
+    last = df["order_date"].max()
+    recent = df[df["order_date"] > last - pd.Timedelta(days=lookback_days)]
+    if recent.empty or float(recent["revenue"].sum()) <= 0:
+        return pd.DataFrame(columns=cols)
+
+    horizon_days = int(len(total_forecast))
+    forecast_total = float(total_forecast["พยากรณ์"].sum())
+    growth = (forecast_total / horizon_days) / (float(recent["revenue"].sum()) / lookback_days)
+
+    g = (recent.groupby("product_id")
+               .agg(product_name=("product_name", "last"), qty=("qty", "sum"))
+               .reset_index())
+    g["per_day"] = g["qty"] / lookback_days
+    g["forecast_units"] = g["per_day"] * growth * horizon_days
+
+    if stock is not None and not stock.empty:
+        on_hand = stock[["product_id", "qty_on_hand"]].drop_duplicates(subset="product_id")
+        g = g.merge(on_hand, on="product_id", how="left")
+    else:
+        g["qty_on_hand"] = float("nan")
+    g["reorder_qty"] = (g["forecast_units"] - g["qty_on_hand"].fillna(0)).clip(lower=0)
+
+    out = g.sort_values("forecast_units", ascending=False).head(top_n)
+    return out[cols].reset_index(drop=True)

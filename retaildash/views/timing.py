@@ -57,7 +57,8 @@ def render(df: pd.DataFrame, period_label: str) -> None:
             for i, (d, h, v) in enumerate(top3, 1)), unsafe_allow_html=True)
         ui.caption("ช่วงเวลาที่ทำยอดรวมได้สูงสุด ควรมีคนอยู่ครบและของพร้อม")
 
-        with st.expander("ดูทั้งสัปดาห์เป็นตารางสี"):
+        ui.spacer(8)
+    with st.expander("ดูทั้งสัปดาห์เป็นตารางสี"):
             st.plotly_chart(charts.heatmap(pivot), use_container_width=True,
                             config=charts.PLOTLY_CONFIG)
             ui.caption("ช่องสีเข้มคือชั่วโมงที่ยอดขายรวมสูง")

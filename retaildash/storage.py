@@ -22,6 +22,7 @@ SALES_TABLE = "sales_fact"
 RUNS_TABLE = "etl_runs"
 LOG_TABLE = "clean_log"
 STOCK_TABLE = "stock_level"
+META_TABLE = "app_meta"
 
 _DDL_SQLITE = f"""
 CREATE TABLE IF NOT EXISTS {SALES_TABLE} (
@@ -63,6 +64,10 @@ CREATE TABLE IF NOT EXISTS {STOCK_TABLE} (
     product_name  TEXT,
     qty_on_hand   REAL,
     updated_at    TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS {META_TABLE} (
+    key    TEXT PRIMARY KEY,
+    value  TEXT
 );
 """
 
@@ -106,6 +111,10 @@ CREATE TABLE IF NOT EXISTS {STOCK_TABLE} (
     product_name  TEXT,
     qty_on_hand   NUMERIC,
     updated_at    TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS {META_TABLE} (
+    key    TEXT PRIMARY KEY,
+    value  TEXT
 );
 """
 
@@ -299,3 +308,43 @@ def load_stock(engine: Engine | None = None) -> pd.DataFrame:
         df["qty_on_hand"] = pd.to_numeric(df["qty_on_hand"], errors="coerce")
         df["updated_at"] = pd.to_datetime(df["updated_at"], errors="coerce")
     return df
+
+
+# ---------------------------------------------------------------- ค่าจำของแอป
+
+def set_meta(key: str, value: str, engine: Engine | None = None) -> None:
+    """จำค่าสั้น ๆ ไว้ในฐานข้อมูล เช่น "ฐานนี้เป็นข้อมูลตัวอย่าง"
+
+    ต้องอยู่ในฐานข้อมูล ไม่ใช่ไฟล์ เพราะบน Streamlit Cloud ดิสก์หายทุกครั้งที่แอปรีสตาร์ต
+    """
+    engine = engine or get_engine()
+    init_db(engine)
+    with engine.begin() as con:
+        updated = con.execute(text(f"UPDATE {META_TABLE} SET value=:v WHERE key=:k"),
+                              {"k": key, "v": str(value)}).rowcount
+        if not updated:
+            con.execute(text(f"INSERT INTO {META_TABLE} (key, value) VALUES (:k, :v)"),
+                        {"k": key, "v": str(value)})
+
+
+def get_meta(key: str, default: str | None = None, engine: Engine | None = None) -> str | None:
+    engine = engine or get_engine()
+    init_db(engine)
+    with engine.begin() as con:
+        row = con.execute(text(f"SELECT value FROM {META_TABLE} WHERE key=:k"),
+                          {"k": key}).first()
+    return row[0] if row else default
+
+
+def clear_sales(engine: Engine | None = None) -> int:
+    """ลบยอดขายทั้งหมด — ใช้เฉพาะตอนสร้างข้อมูลตัวอย่างใหม่เท่านั้น
+
+    ผู้เรียกต้องตรวจก่อนว่าฐานข้อมูลนี้เป็นข้อมูลตัวอย่างจริง (ดู `demo.reseed`)
+    """
+    engine = engine or get_engine()
+    init_db(engine)
+    with engine.begin() as con:
+        rows = con.execute(text(f"SELECT COUNT(*) FROM {SALES_TABLE}")).scalar() or 0
+        con.execute(text(f"DELETE FROM {SALES_TABLE}"))
+        con.execute(text(f"DELETE FROM {STOCK_TABLE}"))
+    return int(rows)

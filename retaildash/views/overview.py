@@ -57,12 +57,20 @@ def _today_cards(today: dict) -> None:
         return
     when = fmt.thai_date(today["date"])
     heading = "วันนี้" if today["is_today"] else "วันล่าสุดที่มีข้อมูล"
-    note = f'เทียบ {fmt.thai_date(today["prev_date"])}'
-    ui.section(f"{heading} {when}")
+    prev = fmt.thai_date(today["prev_date"])
+    if today["partial_day"]:
+        clock = f'{today["as_of"]:%H:%M}'
+        ui.section(f"{heading} {when} (ถึง {clock} น.)",
+                   f"เทียบกับ {prev} ถึงเวลาเดียวกัน จะได้ไม่เอาครึ่งวันไปเทียบทั้งวัน")
+        note = f"เทียบ {prev} ถึง {clock} น."
+    else:
+        ui.section(f"{heading} {when}")
+        note = f"เทียบ {prev}"
     ui.kpi_row([
         ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note),
         ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note),
-    ], narrow=True)
+        ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(today["basket"]), today["delta_basket"], note),
+    ])
 
 
 def _headline(delta_revenue: float | None, span: int, best_day, best_value: float) -> None:
