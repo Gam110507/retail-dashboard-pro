@@ -69,8 +69,29 @@ span[class*="material-symbols"], .stMarkdown [data-testid="stIconMaterial"] {
   font-family: "Material Symbols Rounded", "Material Icons" !important;
 }
 .stApp { background: %(page)s; }
-.block-container { padding: 2.5rem 2.5rem 4rem; max-width: 1240px; }
-#MainMenu, footer, header [data-testid="stToolbar"] { visibility: hidden; }
+.block-container { padding: 3.25rem 2.5rem 4rem; max-width: 1240px; }
+/* ซ่อนเฉพาะของที่ร้านไม่ได้ใช้ — ห้ามซ่อน toolbar ทั้งก้อน เพราะปุ่มเปิดเมนูอยู่ในนั้น */
+#MainMenu, footer, [data-testid="stAppDeployButton"],
+[data-testid="stToolbarActions"], [data-testid="stStatusWidget"] { visibility: hidden; }
+
+/* ปุ่มเปิด/ปิดเมนูข้าง — ต้องเห็นตลอดเวลา ไม่ใช่โผล่ตอนเอาเมาส์ไปชี้
+   ถ้าปุ่มนี้หาย คนที่กดปิดเมนูไปแล้วจะเปิดกลับไม่ได้เลย โดยเฉพาะบนมือถือ */
+[data-testid="stExpandSidebarButton"],
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] {
+  visibility: visible !important; opacity: 1 !important;
+}
+[data-testid="stExpandSidebarButton"] button,
+[data-testid="stExpandSidebarButton"] {
+  background: %(surface)s !important; border: 1px solid %(border)s !important;
+  border-radius: %(radius_control)s !important; box-shadow: %(shadow)s;
+  width: 40px; height: 40px;
+}
+[data-testid="stExpandSidebarButton"] span[data-testid="stIconMaterial"] {
+  color: %(accent)s !important; font-size: 22px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
+  color: %(secondary)s !important;
+}
 
 /* ---------- หัวเรื่อง ---------- */
 .rd-title { font-size: 28px; font-weight: 700; color: %(primary)s; margin: 0 0 4px; letter-spacing: -.015em; }
