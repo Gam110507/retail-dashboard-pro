@@ -43,19 +43,32 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     st.plotly_chart(charts.channel_bars(metrics.channel_split(year), CHANNEL_LABELS),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
 
-    with st.expander("ตารางยอดรายเดือน"):
-        table = monthly.copy()
-        table["เดือน"] = [fmt.thai_month(p) + (" (ยังไม่จบ)" if part else "")
-                          for p, part in zip(table["month"], table["partial"])]
-        table["ยอดขาย"] = table["revenue"].map(fmt.baht)
-        table["เทียบเดือนก่อน"] = table["mom"].map(
-            lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
-        table["เทียบปีก่อน"] = table["yoy"].map(
-            lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
-        shown = table[["เดือน", "ยอดขาย", "เทียบเดือนก่อน", "เทียบปีก่อน"]][::-1]
-        st.dataframe(ui.style_numbers(shown, direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
-                                      right_cols=["ยอดขาย"]),
-                     use_container_width=True, hide_index=True)
+    ui.section("ตารางยอดรายเดือน")
+    table = monthly.copy()
+    table["เดือน"] = [fmt.thai_month(p) + (" (ยังไม่จบ)" if part else "")
+                      for p, part in zip(table["month"], table["partial"])]
+    table["ยอดขาย"] = table["revenue"].map(fmt.baht)
+    table["เทียบเดือนก่อน"] = table["mom"].map(
+        lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
+    table["เทียบปีก่อน"] = table["yoy"].map(
+        lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
+    shown = table[["เดือน", "ยอดขาย", "เทียบเดือนก่อน", "เทียบปีก่อน"]][::-1]
+
+    # เจ้าของร้านเปิดดูตารางนี้บ่อย จึงกางไว้เลย แต่ตั้งต้นแค่ 6 เดือนล่าสุด
+    # เพื่อไม่ให้หน้าจอมือถือยาวเกิน อยากดูเก่ากว่านั้นค่อยกดดูทั้งหมด
+    all_months = st.toggle("ดูทั้งหมด", value=False,
+                           help=f"ตอนนี้แสดง 6 เดือนล่าสุด จากทั้งหมด {len(shown)} เดือน")         if len(shown) > 6 else True
+    part = shown if all_months else shown.head(6)
+    st.dataframe(ui.style_numbers(part, direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
+                                  right_cols=["ยอดขาย"]),
+                 use_container_width=True, hide_index=True,
+                 height=35 * (len(part) + 1) + 3)
+    if mtd and mtd.get("is_partial"):
+        days = mtd["days_elapsed"]
+        ui.caption(f"เดือนที่ยังไม่จบเทียบเฉพาะช่วงวันเดียวกัน (วันที่ 1–{days} ของทั้งสองเดือน) "
+                   "เดือนที่จบแล้วเทียบทั้งเดือน")
+    else:
+        ui.caption("เทียบยอดทั้งเดือนกับเดือนก่อนและเดือนเดียวกันของปีก่อน")
 
 
 def _headline(mtd: dict) -> None:

@@ -132,7 +132,8 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
 def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
     """ตารางสั่งของตารางเดียวของทั้งแอป — ใช้ยอดพยากรณ์เป็นฐาน เรียงจากของที่จะหมดก่อน"""
     # เป็น fragment: เปลี่ยนจำนวนวันแล้วคิดใหม่เฉพาะตารางนี้ ไม่ต้องวาดทั้งหน้าใหม่
-    ui.section("ควรสั่งอะไรบ้าง", "เรียงจากของที่จะหมดก่อน · คิดจากยอดที่คาดว่าจะขายได้")
+    ui.section("ควรสั่งอะไรบ้าง",
+               "เรียงจากของที่จะหมดก่อน · คิดจากยอดที่คาดว่าจะขายได้ และเผื่อของไว้กันขาด")
     if stock is None or stock.empty:
         ui.note('ยังไม่มีข้อมูลของคงเหลือ · ส่งไฟล์สต๊อกเข้ามาที่หน้า <b>ข้อมูล</b> '
                 '(ตั้งชื่อไฟล์ให้มีคำว่า <b>stock</b> หรือ <b>คงเหลือ</b> '
@@ -146,7 +147,8 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
             "อยากให้มีของพอขายกี่วัน", choices,
             index=choices.index(fc_mod.DEFAULT_COVER_DAYS),
             format_func=lambda v: f"{v} วัน",
-            help="ตัวเลขที่ควรสั่งคือ ยอดที่คาดว่าจะขายได้ในช่วงนี้ หักของที่มีอยู่แล้ว")
+            help="ตัวเลขที่ควรสั่งคือ ยอดที่คาดว่าจะขายได้ในช่วงนี้ บวกเผื่อกันขาด "
+                 "แล้วหักของที่มีอยู่แล้ว")
 
     # กุญแจ cache รวมลายนิ้วมือของสต๊อกด้วย ของคงเหลือเปลี่ยนเมื่อไรตารางต้องคิดใหม่
     key = f"{metrics.frame_token(full)}#{len(stock)}|{float(stock['qty_on_hand'].sum()):.0f}"
@@ -174,6 +176,7 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
         "คงเหลือ": need["qty_on_hand"].map(lambda v: f"{v:,.0f} ชิ้น"),
         f"คาดว่าจะขายได้ ({cover_days} วัน)":
             need["forecast_units"].map(lambda v: f"{v:,.0f} ชิ้น"),
+        "เผื่อกันขาด": need["safety_qty"].map(lambda v: f"{v:,.0f} ชิ้น"),
         "พอขายอีกกี่วัน": need["days_left"].map(
             lambda v: "—" if pd.isna(v) else f"{v:,.0f} วัน"),
         "ควรสั่งเพิ่ม": need["reorder_qty"].map(lambda v: f"{v:,.0f} ชิ้น"),
@@ -181,7 +184,8 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
     st.dataframe(ui.style_numbers(table, right_cols=list(table.columns)[1:]),
                  use_container_width=True, hide_index=True,
                  height=35 * (min(len(table), 12) + 1) + 3)
-    ui.caption("ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับช่วงเวลาในเมนูข้าง")
+    ui.caption("เผื่อกันขาด = กันชนสำหรับสินค้าที่ยอดขึ้นลงแรง วันไหนขายดีกว่าปกติจะได้ไม่ขาด · "
+               "ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับช่วงเวลาในเมนูข้าง")
 
 
 def _styled_rf(frame: pd.DataFrame):

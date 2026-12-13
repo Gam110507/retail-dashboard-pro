@@ -112,7 +112,8 @@ def test_ตารางสั่งของเรียงจากของ�
     assert list(plan["product_id"]) == ["SKU-1", "SKU-2"]     # กาแฟหมดก่อน
     row = plan.iloc[0]
     assert row["days_left"] == pytest.approx(10.0 / row["forecast_per_day"])
-    assert row["reorder_qty"] == pytest.approx(max(0.0, row["forecast_units"] - 10.0))
+    assert row["reorder_qty"] == pytest.approx(
+        max(0.0, row["forecast_units"] + row["safety_qty"] - 10.0))
     # ชามีของพอขายเกิน 14 วัน จึงไม่ต้องสั่งเพิ่ม
     assert plan.iloc[1]["reorder_qty"] == pytest.approx(0.0)
 
@@ -137,7 +138,8 @@ def test_จำนวนที่ควรสั่งตรงกันทุ�
         assert a.loc[pid, "forecast_units"] == pytest.approx(b.loc[pid, "forecast_units"])
         assert a.loc[pid, "reorder_qty"] == pytest.approx(b.loc[pid, "reorder_qty"])
         assert a.loc[pid, "reorder_qty"] == pytest.approx(
-            max(0.0, a.loc[pid, "forecast_units"] - a.loc[pid, "qty_on_hand"]))
+            max(0.0, a.loc[pid, "forecast_units"] + a.loc[pid, "safety_qty"]
+                - a.loc[pid, "qty_on_hand"]))
 
 
 def test_สินค้าที่ไม่มีในไฟล์สต๊อกยังไม่ตัดสินว่าต้องสั่ง(sales):
@@ -227,10 +229,12 @@ def test_พยากรณ์รายสินค้าเป็นจำน�
     row = out[out["product_id"] == "SKU-1"].iloc[0]
     assert row["forecast_units"] > 0
     assert row["forecast_units"] == pytest.approx(row["forecast_per_day"] * 30)
-    assert row["reorder_qty"] == pytest.approx(max(0.0, row["forecast_units"] - 5.0))
+    assert row["reorder_qty"] == pytest.approx(
+        max(0.0, row["forecast_units"] + row["safety_qty"] - 5.0))
     # สินค้าที่ไม่มีในไฟล์สต๊อก ให้ถือว่าไม่มีของ จึงต้องสั่งเท่าที่คาดว่าจะขายได้
     other = out[out["product_id"] == "SKU-2"].iloc[0]
-    assert other["reorder_qty"] == pytest.approx(other["forecast_units"])
+    assert other["reorder_qty"] == pytest.approx(
+        other["forecast_units"] + other["safety_qty"])
 
 
 def test_ไม่มีข้อมูลพอก็ไม่พัง(sales):

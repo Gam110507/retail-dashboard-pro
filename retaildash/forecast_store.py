@@ -134,7 +134,7 @@ def reorder_plan(df: pd.DataFrame, daily: pd.Series, version: str, cover_days: i
     """ตาราง "ควรสั่งอะไรบ้าง" — เก็บผลไว้เหมือนกัน เพราะใช้ตัวพยากรณ์ตัวเดียวกัน"""
     stock_token = "ไม่มี" if stock is None or stock.empty else \
         f"{len(stock)}|{float(stock['qty_on_hand'].sum()):.0f}"
-    name = f"reorder|{cover_days}|{stock_token}"
+    name = f"reorder|v2|{cover_days}|{stock_token}"
     saved = get(name, version, engine)
     if saved:
         try:

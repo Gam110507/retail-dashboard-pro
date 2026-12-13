@@ -298,10 +298,53 @@ COVER_CHOICES = (7, 14, 30)
 DEFAULT_COVER_DAYS = 14
 
 
+#: ปรับส่วนแบ่งรายสินค้าให้ไวต่อช่วงล่าสุด แต่ไม่เหวี่ยง
+#: ถ่วงน้ำหนักช่วงล่าสุด — ปิดไว้ตั้งต้น เพราะทดสอบย้อนหลังแล้วยังไม่ดีกว่าค่าเฉลี่ยยาว
+RECENCY_HALFLIFE_DAYS = 14      # ยอดเมื่อ 14 วันก่อน มีน้ำหนักครึ่งเดียวของเมื่อวาน
+SHARE_EVIDENCE_PIECES = 20      # ขายได้ครบ 20 ชิ้นในช่วงที่ดู ถึงจะขยับส่วนแบ่งได้เต็มครึ่ง
+SHARE_MOVE_MIN, SHARE_MOVE_MAX = 0.6, 1.6   # ขยับได้ -40% ถึง +60% จากค่าเฉลี่ยยาว
+SAFETY_Z = 0.5                  # เลือกจากการทดสอบย้อนหลัง (ดู docs/plan-round10.md)
+SAFETY_CAP = 0.5                # เผื่อได้ไม่เกินครึ่งของยอดที่คาดว่าจะขายได้
+
+
+def _product_rates(recent: pd.DataFrame, lookback_days: int) -> pd.DataFrame:
+    """อัตราขายต่อวันของแต่ละสินค้า 3 แบบ: เฉลี่ยยาว · ถ่วงน้ำหนักช่วงล่าสุด · ความเหวี่ยง
+
+    ทั้งหมดนับเป็น "ชิ้นต่อวัน" โดยวันที่ไม่มีบิลของสินค้านั้นนับเป็น 0 ชิ้น
+    """
+    last = recent["order_date"].max().normalize()
+    days = pd.date_range(last - pd.Timedelta(days=lookback_days - 1), last, freq="D")
+    tmp = recent.copy()
+    tmp["day"] = tmp["order_date"].dt.normalize()
+    grid = (tmp.pivot_table(index="day", columns="product_id", values="qty", aggfunc="sum")
+               .reindex(days).fillna(0.0))
+    age = (last - grid.index).days.to_numpy(dtype=float)
+    w = np.power(0.5, age / RECENCY_HALFLIFE_DAYS)
+    ew = (grid.mul(w, axis=0).sum() / w.sum())
+    return pd.DataFrame({
+        "product_id": grid.columns,
+        "flat_per_day": grid.mean().to_numpy(),
+        "ew_per_day": ew.to_numpy(),
+        "sd_per_day": grid.std(ddof=0).to_numpy(),
+    })
+
+
+def _tilt(rates: pd.DataFrame, qty: pd.Series) -> np.ndarray:
+    """อัตราขายต่อวันหลังปรับตามช่วงล่าสุด — ขยับเท่าที่หลักฐานมี และมีเพดาน"""
+    flat = rates["flat_per_day"].to_numpy(dtype=float)
+    ew = rates["ew_per_day"].to_numpy(dtype=float)
+    ratio = np.divide(ew, flat, out=np.ones_like(flat), where=flat > 0)
+    weight = qty.to_numpy(dtype=float) / (qty.to_numpy(dtype=float) + SHARE_EVIDENCE_PIECES)
+    moved = np.clip(1.0 + weight * (ratio - 1.0), SHARE_MOVE_MIN, SHARE_MOVE_MAX)
+    return flat * moved
+
+
 def expected_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
                               stock: pd.DataFrame | None = None,
                               lookback_days: int = 90,
-                              top_n: int | None = None) -> pd.DataFrame:
+                              top_n: int | None = None,
+                              recency: bool = False,
+                              safety: bool = True) -> pd.DataFrame:
     """คาดว่าสินค้าแต่ละตัวจะขายได้ **กี่ชิ้น** ในงวดข้างหน้า และควรสั่งเพิ่มกี่ชิ้น
 
     ฟังก์ชันนี้เป็น "แหล่งความต้องการแหล่งเดียว" ของทั้งแอป ทุกหน้าที่พูดถึง
@@ -315,9 +358,16 @@ def expected_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
 
     ยังเป็นการ**กระจายจากยอดรวม** ไม่ใช่โมเดลแยกรายสินค้า (ข้อมูลรายตัวน้อยเกินกว่าจะแม่นกว่านี้)
     ระบุไว้ตรง ๆ ดีกว่าทำให้ดูแม่นเกินจริง
+
+    `safety=True` (ค่าตั้งต้น) บวก **เผื่อกันขาด** ต่อสินค้าตามความเหวี่ยงของตัวมันเอง
+    ในขั้นที่ 5 เพื่อให้ของที่ยอดเด้งกลับขึ้นมาไม่ขาด โดยไม่แตะยอดรวมของร้าน
+
+    `recency=True` เปิดการถ่วงน้ำหนักช่วงล่าสุดของส่วนแบ่งรายสินค้า (ดู `_tilt`)
+    **ปิดไว้ตั้งต้น**: ทดสอบย้อนหลังบนข้อมูลชุดนี้แล้วคลาดเคลื่อนมากกว่าค่าเฉลี่ยยาว
+    ทั้งโดยรวมและเฉพาะสินค้าที่ยอดขยับแรง จึงยังไม่เปลี่ยนวิธีแบ่ง
     """
     cols = ["product_id", "product_name", "per_day", "forecast_per_day",
-            "forecast_units", "qty_on_hand", "days_left", "reorder_qty"]
+            "forecast_units", "safety_qty", "qty_on_hand", "days_left", "reorder_qty"]
     if df.empty or total_forecast.empty:
         return pd.DataFrame(columns=cols)
 
@@ -331,11 +381,38 @@ def expected_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
     growth = (forecast_total / horizon_days) / (float(recent["revenue"].sum()) / lookback_days)
 
     g = (recent.groupby("product_id")
-               .agg(product_name=("product_name", "last"), qty=("qty", "sum"))
+               .agg(product_name=("product_name", "last"), qty=("qty", "sum"),
+                    revenue=("revenue", "sum"))
                .reset_index())
     g["per_day"] = g["qty"] / lookback_days
-    g["forecast_per_day"] = g["per_day"] * growth
+    g["safety_qty"] = 0.0
+
+    if recency:
+        rates = _product_rates(recent, lookback_days)
+        g = g.merge(rates, on="product_id", how="left")
+        g[["flat_per_day", "ew_per_day", "sd_per_day"]] =             g[["flat_per_day", "ew_per_day", "sd_per_day"]].fillna(0.0)
+        tilted = _tilt(g, g["qty"])
+        # ราคาต่อชิ้นโดยเฉลี่ยของสินค้าตัวนั้น ใช้ปรับสเกลกลับให้ยอดรวมเป็นเงินเท่าเดิม
+        price = np.divide(g["revenue"].to_numpy(dtype=float), g["qty"].to_numpy(dtype=float),
+                          out=np.zeros(len(g)), where=g["qty"].to_numpy() > 0)
+        base_money = float((g["per_day"].to_numpy() * price).sum())
+        new_money = float((tilted * price).sum())
+        scale = base_money / new_money if new_money > 0 else 1.0
+        g["per_day_adj"] = tilted * scale
+    else:
+        g["per_day_adj"] = g["per_day"]
+        g = g.merge(_product_rates(recent, lookback_days)[["product_id", "sd_per_day"]],
+                    on="product_id", how="left")
+        g["sd_per_day"] = g["sd_per_day"].fillna(0.0)
+
+    g["forecast_per_day"] = g["per_day_adj"] * growth
     g["forecast_units"] = g["forecast_per_day"] * horizon_days
+
+    if safety:
+        # เผื่อกันขาด: ของที่ยอดเหวี่ยงมากต้องเผื่อมากกว่าของที่ขายนิ่ง ๆ
+        raw = SAFETY_Z * g["sd_per_day"].to_numpy(dtype=float) * np.sqrt(horizon_days)
+        capped = np.minimum(raw, SAFETY_CAP * g["forecast_units"].to_numpy(dtype=float))
+        g["safety_qty"] = np.ceil(np.clip(capped, 0, None))
 
     if stock is not None and not stock.empty:
         on_hand = stock[["product_id", "qty_on_hand"]].drop_duplicates(subset="product_id")
@@ -345,7 +422,8 @@ def expected_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
 
     rate = g["forecast_per_day"].where(g["forecast_per_day"] > 0)
     g["days_left"] = g["qty_on_hand"] / rate
-    g["reorder_qty"] = (g["forecast_units"] - g["qty_on_hand"].fillna(0)).clip(lower=0)
+    g["reorder_qty"] = (g["forecast_units"] + g["safety_qty"]
+                        - g["qty_on_hand"].fillna(0)).clip(lower=0)
 
     out = g.sort_values("forecast_units", ascending=False)
     if top_n:
@@ -357,7 +435,8 @@ def reorder_plan(df: pd.DataFrame, daily: pd.Series,
                  cover_days: int = DEFAULT_COVER_DAYS,
                  stock: pd.DataFrame | None = None,
                  lookback_days: int = 90, lam: float = 0.3,
-                 limit: int | None = None) -> pd.DataFrame:
+                 limit: int | None = None, recency: bool = False,
+                 safety: bool = True) -> pd.DataFrame:
     """ตาราง "ควรสั่งอะไรบ้าง" — เรียงจากของที่จะหมดก่อน
 
     ใช้ยอดพยากรณ์ของช่วง `cover_days` วันข้างหน้าเป็นฐานเดียวกับหน้าพยากรณ์
@@ -365,10 +444,11 @@ def reorder_plan(df: pd.DataFrame, daily: pd.Series,
     """
     if df.empty or daily is None or len(daily) < 30:
         return pd.DataFrame(columns=["product_id", "product_name", "per_day",
-                                     "forecast_per_day", "forecast_units",
+                                     "forecast_per_day", "forecast_units", "safety_qty",
                                      "qty_on_hand", "days_left", "reorder_qty"])
     fc = forecast(daily, horizon=int(cover_days), lam=lam)
-    plan = expected_units_by_product(df, fc, stock, lookback_days=lookback_days)
+    plan = expected_units_by_product(df, fc, stock, lookback_days=lookback_days,
+                                     recency=recency, safety=safety)
     if plan.empty:
         return plan
     plan = plan[plan["forecast_units"] > 0]
