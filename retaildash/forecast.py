@@ -293,22 +293,31 @@ def forecast(series: pd.Series, horizon: int = HORIZON, bt: Backtest | None = No
     })
 
 
-def forecast_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
+#: ให้ร้านเลือกได้ว่าจะสั่งของให้พอขายกี่วัน
+COVER_CHOICES = (7, 14, 30)
+DEFAULT_COVER_DAYS = 14
+
+
+def expected_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
                               stock: pd.DataFrame | None = None,
-                              lookback_days: int = 90, top_n: int = 10) -> pd.DataFrame:
+                              lookback_days: int = 90,
+                              top_n: int | None = None) -> pd.DataFrame:
     """คาดว่าสินค้าแต่ละตัวจะขายได้ **กี่ชิ้น** ในงวดข้างหน้า และควรสั่งเพิ่มกี่ชิ้น
 
-    ของเดิมกระจายเป็น "บาท" ซึ่งเอาไปสั่งของไม่ได้ รอบนี้จึงคิดเป็นชิ้น
+    ฟังก์ชันนี้เป็น "แหล่งความต้องการแหล่งเดียว" ของทั้งแอป ทุกหน้าที่พูดถึง
+    จำนวนชิ้นที่จะขายได้หรือจำนวนที่ควรสั่ง ต้องเรียกตัวนี้ จะได้ไม่ขัดกันเอง
+
       1. หาอัตราขายต่อวันของสินค้าแต่ละตัวจาก `lookback_days` วันล่าสุด (หน่วยเป็นชิ้น)
       2. คูณด้วยอัตราโต = ยอดพยากรณ์ต่อวัน ÷ ยอดขายจริงต่อวันในช่วงเดียวกัน
       3. คูณด้วยจำนวนวันในงวดพยากรณ์ → จำนวนชิ้นที่คาดว่าจะขายได้
-      4. หักของที่มีอยู่ → ควรสั่งเพิ่มกี่ชิ้น
+      4. ของคงเหลือ ÷ อัตราขายต่อวันที่พยากรณ์ไว้ → พอขายอีกกี่วัน
+      5. จำนวนที่คาดว่าจะขายได้ − ของคงเหลือ → ควรสั่งเพิ่มกี่ชิ้น (ไม่ติดลบ)
 
     ยังเป็นการ**กระจายจากยอดรวม** ไม่ใช่โมเดลแยกรายสินค้า (ข้อมูลรายตัวน้อยเกินกว่าจะแม่นกว่านี้)
     ระบุไว้ตรง ๆ ดีกว่าทำให้ดูแม่นเกินจริง
     """
-    cols = ["product_id", "product_name", "per_day", "forecast_units",
-            "qty_on_hand", "reorder_qty"]
+    cols = ["product_id", "product_name", "per_day", "forecast_per_day",
+            "forecast_units", "qty_on_hand", "days_left", "reorder_qty"]
     if df.empty or total_forecast.empty:
         return pd.DataFrame(columns=cols)
 
@@ -325,14 +334,46 @@ def forecast_units_by_product(df: pd.DataFrame, total_forecast: pd.DataFrame,
                .agg(product_name=("product_name", "last"), qty=("qty", "sum"))
                .reset_index())
     g["per_day"] = g["qty"] / lookback_days
-    g["forecast_units"] = g["per_day"] * growth * horizon_days
+    g["forecast_per_day"] = g["per_day"] * growth
+    g["forecast_units"] = g["forecast_per_day"] * horizon_days
 
     if stock is not None and not stock.empty:
         on_hand = stock[["product_id", "qty_on_hand"]].drop_duplicates(subset="product_id")
         g = g.merge(on_hand, on="product_id", how="left")
     else:
         g["qty_on_hand"] = float("nan")
+
+    rate = g["forecast_per_day"].where(g["forecast_per_day"] > 0)
+    g["days_left"] = g["qty_on_hand"] / rate
     g["reorder_qty"] = (g["forecast_units"] - g["qty_on_hand"].fillna(0)).clip(lower=0)
 
-    out = g.sort_values("forecast_units", ascending=False).head(top_n)
+    out = g.sort_values("forecast_units", ascending=False)
+    if top_n:
+        out = out.head(top_n)
     return out[cols].reset_index(drop=True)
+
+
+def reorder_plan(df: pd.DataFrame, daily: pd.Series,
+                 cover_days: int = DEFAULT_COVER_DAYS,
+                 stock: pd.DataFrame | None = None,
+                 lookback_days: int = 90, lam: float = 0.3,
+                 limit: int | None = None) -> pd.DataFrame:
+    """ตาราง "ควรสั่งอะไรบ้าง" — เรียงจากของที่จะหมดก่อน
+
+    ใช้ยอดพยากรณ์ของช่วง `cover_days` วันข้างหน้าเป็นฐานเดียวกับหน้าพยากรณ์
+    จึงไม่มีทางที่สองหน้าจะบอกจำนวนที่ควรสั่งไม่ตรงกันอีก
+    """
+    if df.empty or daily is None or len(daily) < 30:
+        return pd.DataFrame(columns=["product_id", "product_name", "per_day",
+                                     "forecast_per_day", "forecast_units",
+                                     "qty_on_hand", "days_left", "reorder_qty"])
+    fc = forecast(daily, horizon=int(cover_days), lam=lam)
+    plan = expected_units_by_product(df, fc, stock, lookback_days=lookback_days)
+    if plan.empty:
+        return plan
+    plan = plan[plan["forecast_units"] > 0]
+    # ของที่จะหมดก่อนขึ้นก่อน · ตัวที่ยังไม่รู้ของคงเหลือไปอยู่ท้ายสุด
+    plan = plan.sort_values("days_left", na_position="last").reset_index(drop=True)
+    if limit:
+        plan = plan.head(limit)
+    return plan

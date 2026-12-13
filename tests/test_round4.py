@@ -97,29 +97,66 @@ def test_รู้จักชื่อไฟล์สต๊อก():
     assert not stock.is_stock_file("shopee_orders.csv")
 
 
-def test_สินค้าใกล้หมดคิดวันที่เหลือและจำนวนที่ควรสั่ง(sales):
+def test_ตารางสั่งของเรียงจากของที่จะหมดก่อน(sales):
+    """ตารางเดียวของทั้งแอป — ของที่จะหมดก่อนต้องอยู่บรรทัดแรก"""
+    from retaildash import forecast as fc_mod
+
     on_hand = pd.DataFrame({
         "product_id": ["SKU-1", "SKU-2"],
         "product_name": ["กาแฟ", "ชา"],
-        "qty_on_hand": [10.0, 300.0],       # กาแฟขายวันละ ~4.07 ชิ้น ชาวันละ 1 ชิ้น
+        "qty_on_hand": [10.0, 300.0],       # กาแฟขายวันละ ~4 ชิ้น ชาวันละ 1 ชิ้น
         "updated_at": [dt.datetime(2026, 3, 30)] * 2,
     })
-    low = metrics.low_stock(sales, on_hand, days=28, cover_days=10)
-    assert list(low["product_id"]) == ["SKU-1"]        # ชามีของพอขาย 300 วัน จึงไม่ขึ้น
-    row = low.iloc[0]
-    assert row["days_left"] == pytest.approx(10 / row["per_day"])
-    assert row["reorder_qty"] == pytest.approx(row["per_day"] * 10 - 10)
+    plan = fc_mod.reorder_plan(sales, metrics.daily_revenue(sales), cover_days=14,
+                               stock=on_hand, lookback_days=30)
+    assert list(plan["product_id"]) == ["SKU-1", "SKU-2"]     # กาแฟหมดก่อน
+    row = plan.iloc[0]
+    assert row["days_left"] == pytest.approx(10.0 / row["forecast_per_day"])
+    assert row["reorder_qty"] == pytest.approx(max(0.0, row["forecast_units"] - 10.0))
+    # ชามีของพอขายเกิน 14 วัน จึงไม่ต้องสั่งเพิ่ม
+    assert plan.iloc[1]["reorder_qty"] == pytest.approx(0.0)
 
 
-def test_สินค้าที่ไม่ขายเลยไม่ขึ้นเตือน(sales):
-    on_hand = pd.DataFrame({"product_id": ["SKU-9"], "product_name": ["ของค้าง"],
-                            "qty_on_hand": [1.0], "updated_at": [dt.datetime(2026, 3, 30)]})
-    assert metrics.low_stock(sales, on_hand).empty
+def test_จำนวนที่ควรสั่งตรงกันทุกที่ที่แสดง(sales):
+    """หน้าพยากรณ์กับหน้าสินค้าขายดีต้องได้เลขเดียวกัน และเท่ากับ คาดว่าจะขายได้ − ของคงเหลือ"""
+    from retaildash import forecast as fc_mod
+
+    cover = 14
+    on_hand = pd.DataFrame({"product_id": ["SKU-1", "SKU-2"],
+                            "qty_on_hand": [10.0, 3.0]})
+    daily = metrics.daily_revenue(sales)
+
+    plan = fc_mod.reorder_plan(sales, daily, cover_days=cover, stock=on_hand,
+                               lookback_days=30)
+    direct = fc_mod.expected_units_by_product(
+        sales, fc_mod.forecast(daily, horizon=cover), on_hand, lookback_days=30)
+
+    a = plan.set_index("product_id")
+    b = direct.set_index("product_id")
+    for pid in ["SKU-1", "SKU-2"]:
+        assert a.loc[pid, "forecast_units"] == pytest.approx(b.loc[pid, "forecast_units"])
+        assert a.loc[pid, "reorder_qty"] == pytest.approx(b.loc[pid, "reorder_qty"])
+        assert a.loc[pid, "reorder_qty"] == pytest.approx(
+            max(0.0, a.loc[pid, "forecast_units"] - a.loc[pid, "qty_on_hand"]))
 
 
-def test_ไม่มีข้อมูลสต๊อกก็ไม่พัง(sales):
-    assert metrics.low_stock(sales, pd.DataFrame()).empty
-    assert metrics.low_stock(pd.DataFrame(), pd.DataFrame()).empty
+def test_สินค้าที่ไม่มีในไฟล์สต๊อกยังไม่ตัดสินว่าต้องสั่ง(sales):
+    from retaildash import forecast as fc_mod
+
+    on_hand = pd.DataFrame({"product_id": ["SKU-1"], "qty_on_hand": [10.0]})
+    plan = fc_mod.reorder_plan(sales, metrics.daily_revenue(sales), cover_days=14,
+                               stock=on_hand, lookback_days=30)
+    other = plan.set_index("product_id").loc["SKU-2"]
+    assert pd.isna(other["qty_on_hand"])        # ไม่รู้ว่าเหลือเท่าไร
+    assert pd.isna(other["days_left"])          # จึงบอกไม่ได้ว่าพอขายอีกกี่วัน
+
+
+def test_ไม่มีข้อมูลสต๊อกหรือยอดขายก็ไม่พัง(sales):
+    from retaildash import forecast as fc_mod
+
+    assert not fc_mod.reorder_plan(sales, metrics.daily_revenue(sales)).empty
+    assert fc_mod.reorder_plan(pd.DataFrame(), pd.Series(dtype=float)).empty
+    assert fc_mod.reorder_plan(sales, pd.Series(dtype=float)).empty
 
 
 def test_บันทึกของคงเหลือซ้ำแล้วไม่บวมและทับของเก่า(tmp_path):
@@ -185,10 +222,11 @@ def test_พยากรณ์รายสินค้าเป็นจำน�
 
     future = pd.DataFrame({"พยากรณ์": [float(sales["revenue"].sum()) / 30] * 30})
     on_hand = pd.DataFrame({"product_id": ["SKU-1"], "qty_on_hand": [5.0]})
-    out = fc_mod.forecast_units_by_product(sales, future, on_hand, lookback_days=30)
+    out = fc_mod.expected_units_by_product(sales, future, on_hand, lookback_days=30)
 
     row = out[out["product_id"] == "SKU-1"].iloc[0]
     assert row["forecast_units"] > 0
+    assert row["forecast_units"] == pytest.approx(row["forecast_per_day"] * 30)
     assert row["reorder_qty"] == pytest.approx(max(0.0, row["forecast_units"] - 5.0))
     # สินค้าที่ไม่มีในไฟล์สต๊อก ให้ถือว่าไม่มีของ จึงต้องสั่งเท่าที่คาดว่าจะขายได้
     other = out[out["product_id"] == "SKU-2"].iloc[0]
@@ -198,8 +236,8 @@ def test_พยากรณ์รายสินค้าเป็นจำน�
 def test_ไม่มีข้อมูลพอก็ไม่พัง(sales):
     from retaildash import forecast as fc_mod
 
-    assert fc_mod.forecast_units_by_product(sales, pd.DataFrame()).empty
-    assert fc_mod.forecast_units_by_product(pd.DataFrame(), pd.DataFrame()).empty
+    assert fc_mod.expected_units_by_product(sales, pd.DataFrame()).empty
+    assert fc_mod.expected_units_by_product(pd.DataFrame(), pd.DataFrame()).empty
 
 
 def test_ห้ามล้างข้อมูลถ้าไม่ได้ประกาศว่าเป็นข้อมูลตัวอย่าง(monkeypatch):

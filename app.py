@@ -226,13 +226,13 @@ def main() -> None:
     if target == "overview":
         overview.render(scoped, entity, label)
     elif target == "products":
-        products.render(scoped, label, load_stock(full))
+        products.render(scoped, label, load_stock(full), full)
     elif target == "timing":
         timing.render(scoped, label)
     elif target == "monthly":
         monthly.render(scoped, entity, label)
     elif target == "forecast":
-        forecast_view.render(full, SETTINGS.forecast_horizon_days, load_stock(full))
+        forecast_view.render(full, SETTINGS.forecast_horizon_days)
     else:
         data_sources.render(full)
 
