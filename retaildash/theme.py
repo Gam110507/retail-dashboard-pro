@@ -245,8 +245,10 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpi-value { font-size: 26px; }
   .rd-kpi-value.is-text { font-size: 18px; }
   .rd-kpis { gap: 10px; grid-template-columns: 1fr; }   /* คอลัมน์เดียว ไม่ตกบรรทัดเป็น 2+1 */
+  /* คอลัมน์ที่ตกบรรทัดบนมือถือ ไม่ต้องเว้นห่างเท่ากับตอนวางเรียงกันบนจอคอม */
+  [data-testid="stHorizontalBlock"] { gap: 0.85rem !important; }
   .rd-section { font-size: 16px; margin: 28px 0 12px; }
-  .rd-note { font-size: 13px; }
+  .rd-note { font-size: 13px; margin-bottom: 14px; }
   .rd-headline { font-size: 15.5px; margin-bottom: 20px; }
   div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
     padding: 14px 12px 10px;
