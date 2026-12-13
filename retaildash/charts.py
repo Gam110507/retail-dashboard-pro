@@ -1,0 +1,284 @@
+"""กราฟทุกใบของแดชบอร์ด — ใช้จานสีและเลย์เอาต์กลางจาก theme.py
+
+หลักที่ยึดทุกใบ
+  * แกน y แกนเดียวเสมอ (ไม่ใช้สองแกนซ้าย-ขวา ซึ่งอ่านผิดได้ง่าย)
+  * เส้นกริดบาง สีแกนเป็นสีรอง ตัวเลขไม่แปะทุกจุด
+  * มี tooltip ภาษาไทยทุกใบ และมีคำอธิบายซีรีส์เมื่อมีมากกว่า 1 เส้น
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+from . import fmt
+from .theme import CHANNEL_COLORS, INK, PLOTLY_CONFIG, SEQUENTIAL_BLUE, SERIES, plotly_layout
+
+__all__ = ["PLOTLY_CONFIG", "revenue_line", "channel_bars", "month_bars", "weekday_bars",
+           "top_product_bars", "pareto_line", "heatmap", "forecast_chart", "backtest_chart",
+           "factor_bars", "category_bars"]
+
+_HOVER_BAHT = "%{customdata}<extra></extra>"
+
+
+def _thai_dates(index) -> list[str]:
+    return [fmt.thai_date(d) for d in pd.DatetimeIndex(index)]
+
+
+def _thai_time_axis(fig: go.Figure, index, ticks: int = 7) -> None:
+    """เปลี่ยนป้ายแกนวันที่เป็นภาษาไทย (ค่าเริ่มต้นของ Plotly เป็นอังกฤษ)"""
+    idx = pd.DatetimeIndex(index)
+    if len(idx) == 0:
+        return
+    step = max(1, len(idx) // max(ticks - 1, 1))
+    vals = list(idx[::step])
+    if idx[-1] not in vals:
+        vals.append(idx[-1])
+    fig.update_xaxes(tickmode="array", tickvals=vals,
+                     ticktext=[fmt.thai_date(v) for v in vals])
+
+
+def revenue_line(daily: pd.Series, ma_window: int = 7) -> go.Figure:
+    """ยอดขายรายวัน + เส้นค่าเฉลี่ยเคลื่อนที่ ให้เห็นแนวโน้มโดยไม่ต้องเพ่งจุดรายวัน"""
+    ma = daily.rolling(ma_window, min_periods=1).mean()
+    dates = _thai_dates(daily.index)
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=daily.index, y=daily.to_numpy(), name="ยอดรายวัน", mode="lines",
+        line=dict(color=SERIES[0], width=1.2), opacity=0.45,
+        customdata=[f"{d}<br>ยอดขาย {fmt.baht(v)}" for d, v in zip(dates, daily)],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.add_trace(go.Scatter(
+        x=ma.index, y=ma.to_numpy(), name=f"เฉลี่ย {ma_window} วัน", mode="lines",
+        line=dict(color=SERIES[0], width=2.6),
+        customdata=[f"{d}<br>เฉลี่ย {ma_window} วัน {fmt.baht(v)}" for d, v in zip(dates, ma)],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=330, legend=True, hovermode="x unified"))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True)
+    _thai_time_axis(fig, daily.index)
+    return fig
+
+
+def channel_bars(split: pd.DataFrame, labels: dict[str, str]) -> go.Figure:
+    """สัดส่วนยอดขายแต่ละช่องทาง — แท่งแนวนอน เรียงจากมากไปน้อย"""
+    names = [labels.get(c, c) for c in split["channel"]]
+    fig = go.Figure(go.Bar(
+        x=split["revenue"], y=names, orientation="h",
+        marker=dict(color=[CHANNEL_COLORS.get(c, SERIES[7]) for c in split["channel"]],
+                    line=dict(color=INK["surface"], width=2)),
+        text=[f"{fmt.baht_short(v)}  ({fmt.pct(s)})" for v, s in zip(split["revenue"], split["share"])],
+        textposition="outside", textfont=dict(color=INK["primary"], size=12),
+        customdata=[f"{n}<br>ยอดขาย {fmt.baht(v)}<br>บิล {fmt.num(o)} ใบ"
+                    for n, v, o in zip(names, split["revenue"], split["orders"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=58 * max(len(split), 2) + 40))
+    fig.update_xaxes(visible=False, range=[0, split["revenue"].max() * 1.32 if len(split) else 1])
+    fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK["primary"]))
+    return fig
+
+
+def month_bars(monthly: pd.DataFrame, partial_last: bool = False) -> go.Figure:
+    """ยอดรายเดือน — เดือนที่ยังไม่จบจะถูกทำให้จางและมีป้ายกำกับ ไม่ให้เข้าใจผิดว่ายอดตก"""
+    labels = [fmt.thai_month(p) for p in monthly["month"]]
+    colors = [SERIES[0]] * len(monthly)
+    if partial_last and len(colors):
+        colors[-1] = "#9dc8f7"
+
+    hover = []
+    for lab, rev, mom in zip(labels, monthly["revenue"], monthly["mom"]):
+        line = f"{lab}<br>ยอดขาย {fmt.baht(rev)}"
+        if pd.notna(mom):
+            line += f"<br>เทียบเดือนก่อน {fmt.pct(mom, sign=True)}"
+        hover.append(line)
+    if partial_last and hover:
+        hover[-1] += "<br><i>เดือนนี้ยังไม่จบ</i>"
+
+    fig = go.Figure(go.Bar(
+        x=labels, y=monthly["revenue"],
+        marker=dict(color=colors, line=dict(color=INK["surface"], width=2)),
+        customdata=hover, hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=300))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True)
+    fig.update_xaxes(tickangle=-45 if len(labels) > 8 else 0)
+    return fig
+
+
+def weekday_bars(wd: pd.DataFrame, show_values: bool = True) -> go.Figure:
+    """ยอดเฉลี่ยต่อวันของแต่ละวันในสัปดาห์ — วันที่ดีที่สุดถูกเน้นสี"""
+    labels = [fmt.thai_dow(d) for d in wd["dow"]]
+    best = int(wd["revenue_avg"].idxmax())
+    colors = [SERIES[0] if i != best else SERIES[2] for i in wd.index]
+    fig = go.Figure(go.Bar(
+        x=labels, y=wd["revenue_avg"],
+        marker=dict(color=colors, line=dict(color=INK["surface"], width=2)),
+        text=[fmt.baht_short(v) for v in wd["revenue_avg"]] if show_values else None,
+        textposition="outside", textfont=dict(color=INK["secondary"], size=11),
+        customdata=[f"วัน{l}<br>เฉลี่ย {fmt.baht(v)} ต่อวัน<br>บิลเฉลี่ย {fmt.num(o,1)} ใบ"
+                    for l, v, o in zip(labels, wd["revenue_avg"], wd["orders_avg"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=320))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True,
+                     range=[0, wd["revenue_avg"].max() * 1.18])
+    return fig
+
+
+def top_product_bars(top: pd.DataFrame) -> go.Figure:
+    fig = go.Figure(go.Bar(
+        x=top["revenue"], y=top["product_name"], orientation="h",
+        marker=dict(color=SERIES[0], line=dict(color=INK["surface"], width=2)),
+        text=[f"{fmt.baht_short(v)} ({fmt.pct(s)})" for v, s in zip(top["revenue"], top["share"])],
+        textposition="outside", textfont=dict(color=INK["primary"], size=12),
+        customdata=[f"{n}<br>ยอดขาย {fmt.baht(v)}<br>ขายได้ {fmt.num(q)} ชิ้น<br>{fmt.num(o)} บิล"
+                    for n, v, q, o in zip(top["product_name"], top["revenue"], top["qty"], top["orders"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=46 * max(len(top), 3) + 40))
+    fig.update_xaxes(visible=False, range=[0, top["revenue"].max() * 1.35 if len(top) else 1])
+    fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK["primary"], size=12))
+    return fig
+
+
+def pareto_line(cum: pd.DataFrame, n80: int | None = None) -> go.Figure:
+    """ส่วนแบ่งสะสมของสินค้าทั้งร้าน — ตอบว่า "สินค้ากี่ตัวแรกทำยอดได้ 80%" เป็นกราฟของตัวเอง"""
+    x = list(range(1, len(cum) + 1))
+    fig = go.Figure(go.Scatter(
+        x=x, y=cum["cum_share"] * 100, mode="lines+markers",
+        line=dict(color=SERIES[1], width=2.4),
+        marker=dict(size=7, color=SERIES[1], line=dict(color=INK["surface"], width=1.5)),
+        customdata=[f"{n}<br>สินค้า {i} ตัวแรกรวมกัน {fmt.pct(c)} ของยอดขาย"
+                    for i, n, c in zip(x, cum["product_name"], cum["cum_share"])],
+        hovertemplate=_HOVER_BAHT, name="ส่วนแบ่งสะสม",
+    ))
+    fig.add_hline(y=80, line=dict(color=INK["secondary"], width=1, dash="dot"),
+                  annotation_text="80% ของยอดขาย", annotation_position="top left",
+                  annotation_font=dict(size=11, color=INK["secondary"]))
+    if n80 and n80 <= len(cum):
+        fig.add_vline(x=n80, line=dict(color=SERIES[0], width=1.5, dash="dash"),
+                      annotation_text=f"สินค้า {n80} ตัวแรก", annotation_position="bottom right",
+                      annotation_font=dict(size=11, color=SERIES[0]))
+    fig.update_layout(**plotly_layout(height=300))
+    fig.update_yaxes(ticksuffix="%", range=[0, 105])
+    fig.update_xaxes(title_text="จำนวนสินค้า (เรียงจากขายดีที่สุด)",
+                     title_font=dict(size=12, color=INK["secondary"]),
+                     dtick=max(1, len(cum) // 9))
+    return fig
+
+
+def category_bars(mix: pd.DataFrame) -> go.Figure:
+    fig = go.Figure(go.Bar(
+        x=mix["category"], y=mix["revenue"],
+        marker=dict(color=SERIES[0], line=dict(color=INK["surface"], width=2)),
+        text=[fmt.pct(s) for s in mix["share"]], textposition="outside",
+        textfont=dict(color=INK["secondary"], size=11),
+        customdata=[f"{c}<br>ยอดขาย {fmt.baht(v)}<br>ส่วนแบ่ง {fmt.pct(s)}"
+                    for c, v, s in zip(mix["category"], mix["revenue"], mix["share"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=300))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True,
+                     range=[0, mix["revenue"].max() * 1.18 if len(mix) else 1])
+    fig.update_xaxes(tickangle=-30 if len(mix) > 5 else 0,
+                     tickfont=dict(color=INK["primary"]))
+    return fig
+
+
+def heatmap(pivot: pd.DataFrame) -> go.Figure:
+    """ชั่วโมง x วันในสัปดาห์ — ไล่เฉดสีเดียว (เข้ม = ขายดี) ไม่ใช้สีรุ้ง"""
+    hours = [f"{h:02d}:00" for h in pivot.columns]
+    rows = [fmt.thai_dow(d) for d in pivot.index]
+    text = [[f"วัน{r} {h}<br>ยอดขายรวม {fmt.baht(v)}" for h, v in zip(hours, row)]
+            for r, row in zip(rows, pivot.to_numpy())]
+    fig = go.Figure(go.Heatmap(
+        z=pivot.to_numpy(), x=hours, y=rows,
+        colorscale=[[i / (len(SEQUENTIAL_BLUE) - 1), c] for i, c in enumerate(SEQUENTIAL_BLUE)],
+        customdata=text, hovertemplate=_HOVER_BAHT,
+        colorbar=dict(title=dict(text="ยอดขาย", font=dict(size=11, color=INK["secondary"])),
+                      tickprefix="฿", thickness=10, len=0.75, outlinewidth=0,
+                      tickfont=dict(size=10, color=INK["secondary"])),
+        xgap=2, ygap=2,
+    ))
+    fig.update_layout(**plotly_layout(height=320))
+    fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK["primary"]))
+    fig.update_xaxes(tickmode="array", tickvals=hours[::2], ticktext=hours[::2])
+    return fig
+
+
+def forecast_chart(history: pd.Series, fc: pd.DataFrame, history_days: int = 90) -> go.Figure:
+    """ยอดจริงย้อนหลัง + เส้นพยากรณ์ + แถบช่วงที่เป็นไปได้ (ช่วง 80%)"""
+    hist = history.tail(history_days)
+    fig = go.Figure()
+
+    fig.add_trace(go.Scatter(
+        x=list(fc["วันที่"]) + list(fc["วันที่"])[::-1],
+        y=list(fc["สูงสุด"]) + list(fc["ต่ำสุด"])[::-1],
+        fill="toself", fillcolor="rgba(244,114,48,0.14)", line=dict(width=0),
+        hoverinfo="skip", name="ช่วงที่เป็นไปได้ 80%",
+    ))
+    fig.add_trace(go.Scatter(
+        x=hist.index, y=hist.to_numpy(), mode="lines", name="ยอดขายจริง",
+        line=dict(color=SERIES[0], width=2),
+        customdata=[f"{fmt.thai_date(d)}<br>ยอดจริง {fmt.baht(v)}" for d, v in zip(hist.index, hist)],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.add_trace(go.Scatter(
+        x=fc["วันที่"], y=fc["พยากรณ์"], mode="lines", name="พยากรณ์",
+        line=dict(color=SERIES[1], width=2.6, dash="dot"),
+        customdata=[f"{fmt.thai_date(d)}<br>พยากรณ์ {fmt.baht(v)}<br>ช่วง {fmt.baht(lo)} – {fmt.baht(hi)}"
+                    for d, v, lo, hi in zip(fc["วันที่"], fc["พยากรณ์"], fc["ต่ำสุด"], fc["สูงสุด"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.add_vline(x=hist.index[-1], line=dict(color=INK["grid"], width=1, dash="dash"))
+    fig.update_layout(**plotly_layout(height=360, legend=True))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True)
+    _thai_time_axis(fig, list(hist.index) + list(fc["วันที่"]), ticks=8)
+    return fig
+
+
+def backtest_chart(detail: pd.DataFrame) -> go.Figure:
+    """ของจริง vs ที่ทาย ในงวดทดสอบย้อนหลัง — หลักฐานว่าความแม่นมาจากไหน"""
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=detail["วันที่"], y=detail["ของจริง"], mode="lines", name="ของจริง",
+        line=dict(color=SERIES[0], width=2),
+        customdata=[f"{fmt.thai_date(d)}<br>ของจริง {fmt.baht(v)}"
+                    for d, v in zip(detail["วันที่"], detail["ของจริง"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.add_trace(go.Scatter(
+        x=detail["วันที่"], y=detail["ที่ทาย"], mode="lines", name="ที่โมเดลทายไว้",
+        line=dict(color=SERIES[1], width=2, dash="dot"),
+        customdata=[f"{fmt.thai_date(d)}<br>ที่ทาย {fmt.baht(v)}"
+                    for d, v in zip(detail["วันที่"], detail["ที่ทาย"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    fig.update_layout(**plotly_layout(height=320, legend=True, hovermode="x unified"))
+    fig.update_yaxes(tickprefix="฿", separatethousands=True)
+    _thai_time_axis(fig, detail["วันที่"], ticks=6)
+    return fig
+
+
+def factor_bars(coefs: pd.DataFrame, top_n: int = 9) -> go.Figure:
+    """ปัจจัยที่ดันยอดขึ้น/ลงกี่เปอร์เซ็นต์ — บวกเป็นน้ำเงิน ลบเป็นส้ม พร้อมป้ายกำกับ"""
+    d = coefs.head(top_n).iloc[::-1]
+    colors = [SERIES[0] if v >= 0 else SERIES[1] for v in d["ผลต่อยอดขาย"]]
+    fig = go.Figure(go.Bar(
+        x=d["ผลต่อยอดขาย"] * 100, y=d["ปัจจัย"], orientation="h",
+        marker=dict(color=colors, line=dict(color=INK["surface"], width=2)),
+        text=[fmt.pct(v, sign=True) for v in d["ผลต่อยอดขาย"]],
+        textposition="outside", textfont=dict(color=INK["primary"], size=12),
+        customdata=[f"{n}<br>ทำให้ยอดขายวันนั้นเปลี่ยน {fmt.pct(v, sign=True)}"
+                    for n, v in zip(d["ปัจจัย"], d["ผลต่อยอดขาย"])],
+        hovertemplate=_HOVER_BAHT,
+    ))
+    m = float(np.abs(d["ผลต่อยอดขาย"] * 100).max() or 1)
+    fig.update_layout(**plotly_layout(height=46 * len(d) + 40))
+    fig.update_xaxes(visible=False, range=[min(-5, -m * 1.35), m * 1.6])
+    fig.update_yaxes(tickfont=dict(color=INK["primary"], size=12))
+    return fig

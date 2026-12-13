@@ -1,0 +1,28 @@
+# ข้อมูลและฐานข้อมูล — ไม่ควรขึ้น git
+data/processed/
+*.sqlite
+*.db
+
+# ข้อมูลดิบของลูกค้า: เก็บเฉพาะไฟล์ตัวอย่างที่สร้างเองได้
+data/raw/*
+!data/raw/.gitkeep
+
+# ความลับ
+.env
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ระบบปฏิบัติการ / เครื่องมือ
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.omc/
+.pytest_cache/

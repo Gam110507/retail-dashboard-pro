@@ -1,0 +1,34 @@
+# อัปเดตข้อมูลอัตโนมัติ โดยไม่ต้องมีใครเปิดแดชบอร์ด
+#
+# ทำงานทุกวันเวลา 06:10 น. ตามเวลาไทย (23:10 UTC ของวันก่อนหน้า)
+# ถ้าเก็บข้อมูลบน PostgreSQL ให้ตั้งค่า secret ชื่อ DATABASE_URL ไว้ในรีโพ
+name: อัปเดตข้อมูลยอดขาย
+
+on:
+  schedule:
+    - cron: "10 23 * * *"
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: ติดตั้งไลบรารี
+        run: pip install -r requirements.txt
+
+      - name: อัปเดตข้อมูลหนึ่งรอบ
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python scripts/run_etl.py
+
+      - name: ทดสอบระบบ
+        run: |
+          pip install pytest
+          python -m pytest tests -q
