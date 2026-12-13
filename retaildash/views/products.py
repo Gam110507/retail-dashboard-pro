@@ -8,8 +8,11 @@ import streamlit as st
 from .. import charts, fmt, metrics, ui
 from ..theme import DIRECTION
 
+#: อยากให้มีของพอขายอย่างน้อยกี่วัน — ต่ำกว่านี้ถือว่าใกล้หมด
+COVER_DAYS = 10
 
-def render(df: pd.DataFrame, period_label: str) -> None:
+
+def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = None) -> None:
     ui.page_title("สินค้าขายดี", period_label)
     if df.empty:
         st.warning("ไม่มีข้อมูลในช่วงที่เลือก")
@@ -54,6 +57,8 @@ def render(df: pd.DataFrame, period_label: str) -> None:
                         config=charts.PLOTLY_CONFIG)
         ui.caption("เส้นบอกว่าสินค้ากี่ตัวแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
 
+    _low_stock_section(df, stock)
+
     ui.section("มาแรงและยอดตก", "เทียบ 28 วันล่าสุด กับ 28 วันก่อนหน้า")
     rf = metrics.rising_falling(df, days=28)
     if rf.empty:
@@ -80,6 +85,36 @@ def render(df: pd.DataFrame, period_label: str) -> None:
         st.download_button("ดาวน์โหลด CSV",
                            all_products.to_csv(index=False).encode("utf-8-sig"),
                            file_name="สินค้าขายดี.csv", mime="text/csv")
+
+
+def _low_stock_section(df: pd.DataFrame, stock: pd.DataFrame | None) -> None:
+    """สินค้าใกล้หมด ควรสั่งเพิ่ม — ตอบว่า "ต้องสั่งอะไรก่อน" ไม่ใช่แค่ "อะไรขายดี" """
+    ui.section("สินค้าใกล้หมด ควรสั่งเพิ่ม", "คิดจากยอดขายเฉลี่ย 28 วันล่าสุด เทียบกับของที่เหลืออยู่")
+    if stock is None or stock.empty:
+        ui.note('ยังไม่มีข้อมูลของคงเหลือ · ส่งไฟล์สต๊อกเข้ามาที่หน้า <b>ข้อมูล</b> '
+                '(ตั้งชื่อไฟล์ให้มีคำว่า <b>stock</b> หรือ <b>คงเหลือ</b> '
+                'และมีคอลัมน์ รหัสสินค้า · สินค้า · คงเหลือ) แล้วหน้านี้จะบอกว่าควรสั่งอะไรก่อน')
+        return
+
+    low = metrics.low_stock(df, stock, days=28, cover_days=COVER_DAYS, limit=8)
+    if low.empty:
+        ui.note(f'ของพอขายได้เกิน <b>{COVER_DAYS} วัน</b> ทุกตัวที่ขายอยู่ ยังไม่ต้องรีบสั่งเพิ่ม')
+        return
+
+    ui.headline(f'มีสินค้า <b>{len(low)} ตัว</b> ที่ของจะหมดภายใน {COVER_DAYS} วัน '
+                f'ตัวที่ต้องสั่งก่อนคือ <b>{low.iloc[0]["product_name"]}</b> '
+                f'(เหลือพอขายอีก {low.iloc[0]["days_left"]:.0f} วัน)')
+    table = pd.DataFrame({
+        "สินค้า": low["product_name"],
+        "คงเหลือ": low["qty_on_hand"].map(lambda v: f"{v:,.0f} ชิ้น"),
+        "ขายเฉลี่ย/วัน": low["per_day"].map(lambda v: f"{v:,.1f} ชิ้น"),
+        "พอขายอีก": low["days_left"].map(lambda v: f"{v:,.0f} วัน"),
+        "ควรสั่งเพิ่ม": low["reorder_qty"].map(lambda v: f"{v:,.0f} ชิ้น"),
+    })
+    st.dataframe(ui.style_numbers(table, right_cols=["คงเหลือ", "ขายเฉลี่ย/วัน", "พอขายอีก",
+                                                    "ควรสั่งเพิ่ม"]),
+                 use_container_width=True, hide_index=True)
+    ui.caption(f"จำนวนที่ควรสั่งคิดจากการมีของพอขาย {COVER_DAYS} วัน")
 
 
 def _styled_rf(frame: pd.DataFrame):

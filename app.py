@@ -14,7 +14,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retaildash import demo, etl, fmt, metrics, storage, ui  # noqa: E402
+from retaildash import auth, demo, etl, fmt, metrics, storage, ui  # noqa: E402
 from retaildash.config import CHANNEL_LABELS, SETTINGS  # noqa: E402
 from retaildash.views import (  # noqa: E402
     data_sources, forecast_view, monthly, overview, products, timing,
@@ -63,6 +63,15 @@ def scroll_to_top_on_page_change(page: str) -> None:
 @st.cache_data(ttl=600, show_spinner="กำลังโหลดข้อมูลยอดขาย...")
 def load_data() -> pd.DataFrame:
     return storage.load_sales()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_stock() -> pd.DataFrame:
+    """ของคงเหลือ — ร้านที่ยังไม่เคยส่งไฟล์สต๊อกมาจะได้ตารางว่าง ไม่ใช่ error"""
+    try:
+        return storage.load_stock()
+    except Exception:  # noqa: BLE001 — ฟีเจอร์เสริม ห้ามทำให้แดชบอร์ดเปิดไม่ได้
+        return pd.DataFrame()
 
 
 def ensure_data_exists() -> None:
@@ -169,6 +178,8 @@ def sidebar(full: pd.DataFrame):
 
 def main() -> None:
     ui.inject_css()
+    if not auth.login_gate():      # ตั้ง APP_PASSWORD ไว้เมื่อไร หน้านี้จะขวางก่อนทุกครั้ง
+        return
     ensure_data_exists()
     auto_refresh_if_stale()
 
@@ -200,7 +211,7 @@ def main() -> None:
     if target == "overview":
         overview.render(scoped, entity, label)
     elif target == "products":
-        products.render(scoped, label)
+        products.render(scoped, label, load_stock())
     elif target == "timing":
         timing.render(scoped, label)
     elif target == "monthly":

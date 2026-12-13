@@ -57,7 +57,8 @@ def test_demo_data_is_reproducible_for_same_seed(tmp_path: Path, monkeypatch, se
         generate(years=0.25, seed=seed, end=end, quiet=True)
 
         files = sorted(p.name for p in folder.glob("*.csv"))
-        assert files == ["lazada_orders.csv", "pos_export.csv", "shopee_orders.csv"]
+        assert files == ["lazada_orders.csv", "pos_export.csv", "shopee_orders.csv",
+                             "stock_onhand.csv"]
 
         engine = storage.get_engine(f"sqlite:///{(tmp_path / f'db{round_no}.sqlite').as_posix()}")
         storage.init_db(engine)

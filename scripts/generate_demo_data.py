@@ -230,6 +230,24 @@ def write_lazada(df: pd.DataFrame, rng: np.random.Generator, path: Path) -> None
     out.to_csv(path, index=False, encoding="utf-8-sig")
 
 
+def write_stock(orders: pd.DataFrame, rng, path) -> int:
+    """สร้างไฟล์ของคงเหลือให้สมจริง — ของส่วนใหญ่พอขายอีก 2 สัปดาห์ขึ้นไป
+    แต่มีบางตัวที่ใกล้หมด จะได้เห็นว่าหน้า "สินค้าใกล้หมด" ทำงานจริง
+    """
+    last = orders["order_date"].max()
+    window = orders[orders["order_date"] >= last - pd.Timedelta(days=28)]
+    per_day = (window.groupby(["product_id", "product_name"])["qty"].sum() / 28.0)
+    rows = []
+    for (pid, name), rate in per_day.items():
+        cover = rng.choice([3, 6, 9, 16, 24, 32, 45],
+                           p=[.07, .08, .10, .25, .22, .18, .10])
+        qty = max(0, int(round(rate * cover + rng.normal(0, rate))))
+        rows.append({"รหัสสินค้า": pid, "สินค้า": name, "คงเหลือ": qty})
+    frame = pd.DataFrame(rows)
+    frame.to_csv(path, index=False, encoding="utf-8-sig")
+    return len(frame)
+
+
 def generate(years: float = 2.0, seed: int = 7, end: dt.date | None = None,
              quiet: bool = False) -> int:
     """สร้างไฟล์ข้อมูลตัวอย่าง 3 แหล่งลงใน data/raw แล้วคืนจำนวนออเดอร์ที่สร้าง
@@ -249,6 +267,7 @@ def generate(years: float = 2.0, seed: int = 7, end: dt.date | None = None,
     write_pos(orders[orders.channel == "pos"], rng, RAW_DIR / "pos_export.csv")
     write_shopee(orders[orders.channel == "shopee"], rng, RAW_DIR / "shopee_orders.csv")
     write_lazada(orders[orders.channel == "lazada"], rng, RAW_DIR / "lazada_orders.csv")
+    write_stock(orders, rng, RAW_DIR / "stock_onhand.csv")
 
     if not quiet:
         for p in sorted(RAW_DIR.glob("*.csv")):

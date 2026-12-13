@@ -21,6 +21,7 @@ from .config import SETTINGS, CANONICAL_COLUMNS
 SALES_TABLE = "sales_fact"
 RUNS_TABLE = "etl_runs"
 LOG_TABLE = "clean_log"
+STOCK_TABLE = "stock_level"
 
 _DDL_SQLITE = f"""
 CREATE TABLE IF NOT EXISTS {SALES_TABLE} (
@@ -56,6 +57,12 @@ CREATE TABLE IF NOT EXISTS {LOG_TABLE} (
     rule    TEXT,
     rows    INTEGER,
     detail  TEXT
+);
+CREATE TABLE IF NOT EXISTS {STOCK_TABLE} (
+    product_id    TEXT PRIMARY KEY,
+    product_name  TEXT,
+    qty_on_hand   REAL,
+    updated_at    TIMESTAMP
 );
 """
 
@@ -93,6 +100,12 @@ CREATE TABLE IF NOT EXISTS {LOG_TABLE} (
     rule    TEXT,
     rows    INTEGER,
     detail  TEXT
+);
+CREATE TABLE IF NOT EXISTS {STOCK_TABLE} (
+    product_id    TEXT PRIMARY KEY,
+    product_name  TEXT,
+    qty_on_hand   NUMERIC,
+    updated_at    TIMESTAMP
 );
 """
 
@@ -238,3 +251,51 @@ def clean_log(run_id: int | None = None, engine: Engine | None = None) -> pd.Dat
         return pd.read_sql(
             text(f"SELECT source, rule, rows, detail FROM {LOG_TABLE} WHERE run_id = :rid"),
             con, params={"rid": int(run_id)})
+
+
+# ---------------------------------------------------------------- ของคงเหลือ
+
+def upsert_stock(df: pd.DataFrame, engine: Engine | None = None) -> int:
+    """บันทึกของคงเหลือ — สินค้าตัวเดิมทับของเก่า ตัวใหม่เพิ่มเข้าไป
+
+    เขียนทีละรายการด้วย SQL ธรรมดา จึงใช้ได้ทั้ง SQLite และ PostgreSQL และ
+    **ไม่แตะตารางยอดขาย** ฐานข้อมูลที่มีข้อมูลอยู่แล้วจึงอัปเกรดได้โดยไม่ต้องล้าง
+    """
+    engine = engine or get_engine()
+    init_db(engine)
+    if df is None or df.empty:
+        return 0
+    frame = df.drop_duplicates(subset="product_id", keep="last")
+    rows = frame.to_dict("records")
+    with engine.begin() as con:
+        for row in rows:
+            at = row.get("updated_at") or dt.datetime.now()
+            if isinstance(at, pd.Timestamp):      # SQLite ผูกค่า Timestamp ของ pandas ไม่ได้
+                at = at.to_pydatetime()
+            params = {"pid": str(row["product_id"]),
+                      "name": str(row.get("product_name") or ""),
+                      "qty": float(row["qty_on_hand"]),
+                      "at": at}
+            updated = con.execute(
+                text(f"UPDATE {STOCK_TABLE} SET product_name=:name, qty_on_hand=:qty, "
+                     "updated_at=:at WHERE product_id=:pid"), params).rowcount
+            if not updated:
+                con.execute(
+                    text(f"INSERT INTO {STOCK_TABLE} "
+                         "(product_id, product_name, qty_on_hand, updated_at) "
+                         "VALUES (:pid, :name, :qty, :at)"), params)
+    return len(rows)
+
+
+def load_stock(engine: Engine | None = None) -> pd.DataFrame:
+    """ของคงเหลือทั้งหมด — คืนตารางว่างถ้าร้านยังไม่เคยส่งไฟล์สต๊อกมา"""
+    engine = engine or get_engine()
+    init_db(engine)
+    with engine.begin() as con:
+        df = pd.read_sql(
+            text(f"SELECT product_id, product_name, qty_on_hand, updated_at FROM {STOCK_TABLE}"),
+            con)
+    if not df.empty:
+        df["qty_on_hand"] = pd.to_numeric(df["qty_on_hand"], errors="coerce")
+        df["updated_at"] = pd.to_datetime(df["updated_at"], errors="coerce")
+    return df

@@ -209,6 +209,14 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
 label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; color: %(secondary)s !important; }
 .stRadio div[role="radiogroup"] label p { color: %(primary)s !important; }
 
+.rd-kpis-narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 620px; }
+
+/* ---------- หน้าใส่รหัสผ่าน ---------- */
+.rd-login { max-width: 380px; margin: 8vh auto 18px; text-align: center; }
+.rd-login-brand { font-size: 26px; font-weight: 700; color: %(primary)s; }
+.rd-login-sub { font-size: 14px; color: %(secondary)s; margin-top: 6px; }
+.stForm { max-width: 380px; margin: 0 auto; border: none !important; padding: 0 !important; }
+
 /* ---------- เมนูข้าง ---------- */
 section[data-testid="stSidebar"] { background: %(page)s; border-right: 1px solid %(border)s; }
 section[data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }

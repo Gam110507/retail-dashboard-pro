@@ -195,6 +195,44 @@ def best_day_summary(df: pd.DataFrame) -> dict:
     }
 
 
+def today_vs_yesterday(df: pd.DataFrame) -> dict:
+    """ยอดของวันล่าสุดในข้อมูล เทียบกับวันก่อนหน้า
+
+    "วันนี้" คือ **วันล่าสุดที่มีข้อมูล** ไม่ใช่วันที่ตามนาฬิกาเสมอไป (ข้อมูลตัวอย่าง หรือ
+    ไฟล์ที่ยังไม่ได้อัปเดตวันนี้) ฟังก์ชันจึงคืน `is_today` มาด้วย ให้หน้าจอเขียนกำกับได้ตรงความจริง
+    """
+    if df.empty:
+        return {}
+    day = df["order_date"].max().normalize()
+    prev_day = day - pd.Timedelta(days=1)
+
+    def pack(d: pd.Timestamp) -> tuple[float, int]:
+        mask = (df["order_date"] >= d) & (df["order_date"] < d + pd.Timedelta(days=1))
+        frame = df.loc[mask]
+        return float(frame["revenue"].sum()), int(frame["order_id"].nunique())
+
+    revenue, orders = pack(day)
+    prev_revenue, prev_orders = pack(prev_day)
+    has_prev = bool((df["order_date"].min().normalize() <= prev_day))
+
+    def change(now: float, before: float) -> float | None:
+        if not has_prev or not before:
+            return None
+        return (now - before) / before
+
+    return {
+        "date": day,
+        "is_today": bool(day == pd.Timestamp.today().normalize()),
+        "revenue": revenue,
+        "orders": orders,
+        "prev_date": prev_day,
+        "prev_revenue": prev_revenue,
+        "prev_orders": prev_orders,
+        "delta_revenue": change(revenue, prev_revenue),
+        "delta_orders": change(orders, prev_orders),
+    }
+
+
 def mtd_compare(df: pd.DataFrame) -> dict:
     """เทียบเดือนปัจจุบัน "เฉพาะวันที่ผ่านมาแล้ว" กับช่วงวันเดียวกันของเดือนก่อนและปีก่อน
 
@@ -230,3 +268,48 @@ def mtd_compare(df: pd.DataFrame) -> dict:
         "yoy": (cur - prev_y) / prev_y if prev_y else None,
         "is_partial": day_cut < month_end_day,
     }
+
+
+# ---------------------------------------------------------------- ของคงเหลือ
+
+LOW_STOCK_COLUMNS = ["product_id", "product_name", "qty_on_hand", "per_day",
+                     "days_left", "reorder_qty"]
+
+
+def low_stock(sales: pd.DataFrame, stock: pd.DataFrame, days: int = 28,
+              cover_days: int = 10, limit: int | None = None) -> pd.DataFrame:
+    """สินค้าที่ของจะหมดก่อนครบ `cover_days` วัน เรียงจากเหลือน้อยที่สุด
+
+    ขายเฉลี่ยวันละกี่ชิ้น คิดจาก `days` วันล่าสุดของข้อมูล (ไม่ใช่ปฏิทินจริง เพื่อให้
+    ข้อมูลตัวอย่างและข้อมูลที่อัปเดตไม่ทันใช้ได้เหมือนกัน)
+    สินค้าที่ไม่ขายเลยในช่วงนั้นไม่ขึ้นเตือน เพราะของค้างไม่ใช่ของใกล้หมด
+    """
+    empty = pd.DataFrame(columns=LOW_STOCK_COLUMNS)
+    if sales is None or sales.empty or stock is None or stock.empty:
+        return empty
+
+    last = sales["order_date"].max().normalize()
+    window = sales[sales["order_date"] >= last - pd.Timedelta(days=days - 1)]
+    if window.empty:
+        return empty
+
+    sold = (window.groupby("product_id")
+                  .agg(qty=("qty", "sum"), product_name=("product_name", "last"))
+                  .reset_index())
+    sold["per_day"] = sold["qty"] / float(days)
+
+    merged = stock.merge(sold[["product_id", "per_day", "product_name"]],
+                         on="product_id", how="inner", suffixes=("", "_sales"))
+    merged["product_name"] = merged["product_name"].where(
+        merged["product_name"].astype(str).str.strip() != "",
+        merged["product_name_sales"])
+    merged = merged[merged["per_day"] > 0]
+    if merged.empty:
+        return empty
+
+    merged["days_left"] = merged["qty_on_hand"] / merged["per_day"]
+    merged["reorder_qty"] = (merged["per_day"] * cover_days - merged["qty_on_hand"]).clip(lower=0)
+    out = (merged[merged["days_left"] < cover_days]
+           .sort_values("days_left")[LOW_STOCK_COLUMNS]
+           .reset_index(drop=True))
+    return out.head(limit) if limit else out

@@ -81,9 +81,13 @@ def _kpi_html(card: Kpi) -> str:
     return f'<div class="rd-kpi">{body}</div>'
 
 
-def kpi_row(cards: list[Kpi]) -> None:
-    """แถวการ์ดตัวเลข — ก้อน HTML เดียว จึงสูงเท่ากันและเรียงใหม่เองบนมือถือ"""
-    st.markdown('<div class="rd-kpis">' + "".join(_kpi_html(c) for c in cards) + "</div>",
+def kpi_row(cards: list[Kpi], narrow: bool = False) -> None:
+    """แถวการ์ดตัวเลข — ก้อน HTML เดียว จึงสูงเท่ากันและเรียงใหม่เองบนมือถือ
+
+    narrow=True สำหรับแถวที่มีแค่ 2 ใบ จะได้ไม่ยืดเต็มความกว้างจนดูโหว่
+    """
+    klass = "rd-kpis rd-kpis-narrow" if narrow else "rd-kpis"
+    st.markdown(f'<div class="{klass}">' + "".join(_kpi_html(c) for c in cards) + "</div>",
                 unsafe_allow_html=True)
 
 

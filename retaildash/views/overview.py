@@ -31,6 +31,9 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     best_day = daily.idxmax()
     _headline(delta.get("revenue"), span, best_day, daily.max())
 
+    _today_cards(metrics.today_vs_yesterday(df))
+
+    ui.section("ช่วงที่เลือก")
     cards = [
         ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("จำนวนบิล", f'{fmt.num(k["orders"])}', delta.get("orders"), f"เทียบ {span} วันก่อน"),
@@ -46,6 +49,20 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
                     config=charts.PLOTLY_CONFIG)
     ui.caption("เส้นเข้มคือค่าเฉลี่ย 7 วัน")
+
+
+def _today_cards(today: dict) -> None:
+    """ยอดวันล่าสุด เทียบเมื่อวาน — สิ่งแรกที่เจ้าของร้านอยากรู้ตอนเปิดแดชบอร์ด"""
+    if not today:
+        return
+    when = fmt.thai_date(today["date"])
+    heading = "วันนี้" if today["is_today"] else "วันล่าสุดที่มีข้อมูล"
+    note = f'เทียบ {fmt.thai_date(today["prev_date"])}'
+    ui.section(f"{heading} {when}")
+    ui.kpi_row([
+        ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note),
+        ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note),
+    ], narrow=True)
 
 
 def _headline(delta_revenue: float | None, span: int, best_day, best_value: float) -> None:

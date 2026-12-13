@@ -63,6 +63,8 @@ class Settings:
     """ตั้งค่าทั้งระบบ"""
 
     shop_name: str = field(default_factory=lambda: getenv("SHOP_NAME", "ร้านบ้านสวนค้าปลีก"))
+    # รหัสผ่านเข้าแอป — ว่าง = ไม่ล็อก (ลิงก์ตัวอย่างผลงานเปิดดูได้เลย)
+    app_password: str = field(default_factory=lambda: getenv("APP_PASSWORD", "") or "")
     # ว่าง = ใช้ SQLite ในเครื่อง (ทำให้ deploy ฟรีบน Streamlit Cloud ได้ทันที)
     database_url: str = field(default_factory=lambda: getenv("DATABASE_URL", "") or "")
     sqlite_path: Path = field(default_factory=lambda: PROCESSED_DIR / "retail.sqlite")

@@ -56,9 +56,11 @@ def render(full: pd.DataFrame) -> None:
                     if report.status == "empty":
                         st.warning(report.message)
                     else:
-                        st.session_state["_last_update_msg"] = (
-                            f"อ่านไฟล์ได้ {report.rows_in:,} รายการ "
-                            f"เพิ่มเข้าระบบใหม่ {report.rows_new:,} รายการ")
+                        msg = (f"อ่านไฟล์ได้ {report.rows_in:,} รายการ "
+                               f"เพิ่มเข้าระบบใหม่ {report.rows_new:,} รายการ")
+                        if report.stock_rows:
+                            msg += f" · อัปเดตของคงเหลือ {report.stock_rows:,} รายการ"
+                        st.session_state["_last_update_msg"] = msg
                         st.rerun()
         if st.session_state.get("_last_update_msg"):
             st.success(st.session_state.pop("_last_update_msg"))
@@ -67,8 +69,8 @@ def render(full: pd.DataFrame) -> None:
                 'เมื่อมีคนเปิดแดชบอร์ด ไม่ต้องกดเอง')
 
     uploaded = st.file_uploader(
-        "เพิ่มไฟล์ยอดขายใหม่ — ลากไฟล์มาวางได้ รองรับ .csv และ .xlsx จากหน้าร้าน Shopee Lazada "
-        "และ Excel",
+        "เพิ่มไฟล์ยอดขายใหม่ หรือไฟล์ของคงเหลือ — รองรับ .csv และ .xlsx จากหน้าร้าน Shopee "
+        "Lazada และ Excel · ไฟล์สต๊อกตั้งชื่อให้มีคำว่า stock หรือ คงเหลือ",
         type=["csv", "xlsx", "xls"], accept_multiple_files=True)
     if uploaded:
         RAW_DIR.mkdir(parents=True, exist_ok=True)

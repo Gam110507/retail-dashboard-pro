@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import fmt
+from . import fmt, stock as stock_mod
 from .config import RAW_DIR, SETTINGS, MAX_SOURCES
 from . import storage
 from .sources import load_many
@@ -34,6 +34,7 @@ class EtlReport:
     checks: list[dict]
     status: str
     message: str = ""
+    stock_rows: int = 0
 
     @property
     def ok(self) -> bool:
@@ -46,6 +47,23 @@ def discover_files(folder: Path | str = RAW_DIR) -> list[Path]:
     for pattern in DATA_GLOBS:
         files.extend(sorted(folder.glob(pattern)))
     return [f for f in files if not f.name.startswith("~$")]
+
+
+def import_stock_files(files: list[Path], engine=None) -> int:
+    """นำเข้าไฟล์ของคงเหลือ คืนจำนวนรายการที่บันทึก — ไม่แตะตารางยอดขาย"""
+    frames = []
+    for path in files:
+        try:
+            frame = stock_mod.load_file(path)
+        except Exception:  # noqa: BLE001 — ไฟล์สต๊อกเสียหนึ่งไฟล์ ต้องไม่ล้มทั้งรอบ
+            continue
+        if not frame.empty:
+            frames.append(frame)
+    if not frames:
+        return 0
+    merged = pd.concat(frames, ignore_index=True).drop_duplicates(
+        subset="product_id", keep="last")
+    return storage.upsert_stock(merged, engine)
 
 
 def quality_checks(df: pd.DataFrame) -> list[dict]:
@@ -85,12 +103,15 @@ def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCE
     engine = engine or storage.get_engine()
     storage.init_db(engine)
 
-    files = discover_files(folder)
+    found = discover_files(folder)
+    stock_files = [f for f in found if stock_mod.is_stock_file(f)]
+    files = [f for f in found if f not in stock_files]
+    stock_rows = import_stock_files(stock_files, engine) if stock_files else 0
     if not files:
         run_id = storage.start_run([], 0, engine)
         storage.finish_run(run_id, 0, "empty", f"ไม่พบไฟล์ข้อมูลใน {folder}", engine)
         return EtlReport(run_id, 0, 0, [], pd.DataFrame(), [], "empty",
-                         f"ไม่พบไฟล์ข้อมูลในโฟลเดอร์ {folder}")
+                         f"ไม่พบไฟล์ข้อมูลในโฟลเดอร์ {folder}", stock_rows=stock_rows)
 
     run_id = storage.start_run([f.name for f in files], 0, engine)
     try:
@@ -104,7 +125,7 @@ def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCE
         message = "" if not failed else "ด่านตรวจไม่ผ่าน: " + ", ".join(c["ด่านตรวจ"] for c in failed)
         storage.finish_run(run_id, rows_new, status, message, engine, rows_in=len(data))
         return EtlReport(run_id, len(data), rows_new, sorted(data["channel"].unique().tolist()),
-                         clean_log, checks, status, message)
+                         clean_log, checks, status, message, stock_rows=stock_rows)
     except Exception as exc:  # noqa: BLE001 — บันทึกความผิดพลาดไว้ในประวัติ แล้วส่งต่อให้ผู้เรียก
         storage.finish_run(run_id, 0, "error", str(exc), engine)
         raise
