@@ -215,6 +215,7 @@ def _drive_status() -> None:
 def _shop_identity() -> None:
     """ให้ร้านใส่โลโก้และชื่อร้านของตัวเองได้ — เก็บในฐานข้อมูล จึงไม่หายตอนแอปรีสตาร์ต"""
     with st.expander("โลโก้และชื่อร้าน"):
+        st.caption("โลโก้กับชื่อร้านเก็บไว้ในฐานข้อมูล ไม่หายเวลาแอปรีสตาร์ตหรืออัปเดตโค้ด")
         current = ui.shop_logo_src()
         if current:
             st.markdown(f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
@@ -250,7 +251,6 @@ def _shop_identity() -> None:
                 st.cache_data.clear()
                 st.success("เปลี่ยนโลโก้แล้ว")
                 st.rerun()
-        st.caption("โลโก้กับชื่อร้านเก็บไว้ในฐานข้อมูล ไม่หายเวลาแอปรีสตาร์ตหรืออัปเดตโค้ด")
         if branding.has_own_logo() and st.button("เอาโลโก้ออก"):
             branding.clear_logo()
             st.cache_data.clear()
