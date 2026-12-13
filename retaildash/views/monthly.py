@@ -21,9 +21,9 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     if mtd:
         ui.kpi_row([
             ui.Kpi("เดือนนี้ถึงวันนี้", fmt.baht(mtd["mtd"]),
-                   note=f'{mtd["days_elapsed"]} จาก {mtd["days_in_month"]} วัน'),
+                   note=f'{mtd["days_elapsed"]} จาก {mtd["days_in_month"]} วัน', accent=True),
             ui.Kpi("เทียบเดือนก่อน", fmt.pct(mtd["mom"], sign=True) if mtd["mom"] is not None else "—",
-                   note="ช่วงวันเดียวกัน", accent=True, tone=mtd["mom"]),
+                   note="ช่วงวันเดียวกัน", tone=mtd["mom"]),
             ui.Kpi("เทียบปีก่อน", fmt.pct(mtd["yoy"], sign=True) if mtd["yoy"] is not None else "—",
                    note="ช่วงวันเดียวกัน", tone=mtd["yoy"]),
             ui.Kpi("เดือนก่อนทั้งเดือน",
@@ -32,9 +32,11 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
         ])
 
     ui.section("ยอดขายรายเดือน")
-    st.plotly_chart(charts.month_bars(monthly.tail(13), partial_last=bool(mtd.get("is_partial"))),
-                    use_container_width=True, config=charts.PLOTLY_CONFIG)
-    ui.caption("แท่งสีจางคือเดือนที่ยังไม่จบ จึงยังเทียบทั้งเดือนไม่ได้")
+    with ui.card():
+        st.plotly_chart(charts.month_bars(monthly.tail(13),
+                                          partial_last=bool(mtd.get("is_partial"))),
+                        use_container_width=True, config=charts.PLOTLY_CONFIG)
+        ui.caption("แท่งสีจางคือเดือนที่ยังไม่จบ จึงยังเทียบทั้งเดือนไม่ได้")
 
     if mtd:
         ui.note(f'เทียบเฉพาะ {mtd["days_elapsed"]} วันแรกของแต่ละเดือน: เดือนนี้ '
@@ -42,8 +44,10 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
                 f'<b>{fmt.baht(mtd["prev_month_same_days"])}</b>')
 
     ui.section("ยอดขายแยกตามช่องทาง", period_label)
-    st.plotly_chart(charts.channel_bars(metrics.channel_split(df), CHANNEL_LABELS),
-                    use_container_width=True, config=charts.PLOTLY_CONFIG)
+    with ui.card():
+        st.plotly_chart(charts.channel_bars(metrics.channel_split(df), CHANNEL_LABELS),
+                        use_container_width=True, config=charts.PLOTLY_CONFIG)
+        ui.caption("เรียงจากช่องทางที่ทำยอดได้มากที่สุด ตัวเลขท้ายแท่งคือยอดขายและส่วนแบ่ง")
 
     with st.expander("ตารางยอดรายเดือน"):
         table = monthly.copy()

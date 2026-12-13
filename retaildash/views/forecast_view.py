@@ -55,9 +55,10 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
     ])
 
     ui.section(f"ยอดจริง 90 วันหลัง และพยากรณ์ {horizon} วันข้างหน้า")
-    st.plotly_chart(charts.forecast_chart(daily, fc), use_container_width=True,
-                    config=charts.PLOTLY_CONFIG)
-    ui.caption("แถบจาง ๆ คือช่วงที่ยอดจริงมีโอกาสตกอยู่ 80% — สั่งของเผื่อตามช่วงนี้")
+    with ui.card():
+        st.plotly_chart(charts.forecast_chart(daily, fc), use_container_width=True,
+                        config=charts.PLOTLY_CONFIG)
+        ui.caption("แถบจาง ๆ คือช่วงที่ยอดจริงมีโอกาสตกอยู่ 80% — สั่งของเผื่อตามช่วงนี้")
 
     week = fc.head(7)
     best_day = week.loc[week["พยากรณ์"].idxmax()]
@@ -65,23 +66,31 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
             f'วันที่น่าจะดีที่สุดคือ <b>{fmt.thai_date(best_day["วันที่"])}</b> '
             f'({fmt.baht(best_day["พยากรณ์"])})')
 
-    ui.section("เทียบกับวิธีเดาแบบเดิม", "ตัวเลขยิ่งน้อยยิ่งดี ทุกวิธีทดสอบด้วยข้อมูลชุดเดียวกัน")
+    ui.section("เทียบกับวิธีเดาแบบเดิม", "แท่งสั้นกว่าคือแม่นกว่า ทุกวิธีทดสอบด้วยข้อมูลชุดเดียวกัน")
+    with ui.card():
+        st.plotly_chart(charts.error_bars(bt.summary, "WAPE", "โมเดลหลัก (ฤดูกาล+เทศกาล)"),
+                        use_container_width=True, config=charts.PLOTLY_CONFIG, key="cmp_bars")
+        ui.caption("ความคลาดเคลื่อนของยอดรายวัน (WAPE) — ยิ่งน้อยยิ่งดี")
+
     table = bt.summary.copy()
     table["คลาดเคลื่อนรายวัน"] = table["WAPE"].map(lambda v: fmt.pct(v))
     table["MAPE"] = table["MAPE"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนยอดรวมงวด"] = table["คลาดเคลื่อนยอดรวมงวด"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนเฉลี่ย (บาท/วัน)"] = table["RMSE"].map(lambda v: fmt.baht(v))
-    st.dataframe(table[["โมเดล", "คลาดเคลื่อนรายวัน", "MAPE",
-                        "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]],
-                 use_container_width=True, hide_index=True)
+    with st.expander("ตารางตัวเลขเต็มทุกวิธี"):
+        st.dataframe(table[["โมเดล", "คลาดเคลื่อนรายวัน", "MAPE",
+                            "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]],
+                     use_container_width=True, hide_index=True)
 
     ui.section("หลักฐาน: ที่ทายไว้ เทียบกับของจริง")
     folds_list = sorted(bt.detail["งวด"].unique(), key=lambda s: int(str(s).split()[-1]))
     pick = st.selectbox("เลือกงวด", folds_list, index=len(folds_list) - 1,
                         label_visibility="collapsed")
     sub = bt.detail[bt.detail["งวด"] == pick]
-    st.plotly_chart(charts.backtest_chart(sub), use_container_width=True,
-                    config=charts.PLOTLY_CONFIG, key="bt_chart")
+    with ui.card():
+        st.plotly_chart(charts.backtest_chart(sub), use_container_width=True,
+                        config=charts.PLOTLY_CONFIG, key="bt_chart")
+        ui.caption("เส้นประคือที่โมเดลทายไว้ก่อนเห็นช่วงนี้ เส้นทึบคือยอดจริง")
 
     fold_rows = bt.per_fold[(bt.per_fold["งวด"] == pick)
                             & (bt.per_fold["โมเดล"] == "โมเดลหลัก (ฤดูกาล+เทศกาล)")]
@@ -95,13 +104,15 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
     with left:
         ui.section("อะไรทำให้ยอดขึ้น")
         model = fc_mod.fit(daily, lam=bt.best_lam)
-        st.plotly_chart(charts.factor_bars(model.coefficients()), use_container_width=True,
-                        config=charts.PLOTLY_CONFIG)
-        ui.caption("อ่านว่า วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์")
+        with ui.card():
+            st.plotly_chart(charts.factor_bars(model.coefficients()), use_container_width=True,
+                            config=charts.PLOTLY_CONFIG)
+            ui.caption("อ่านว่า วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์")
     with right:
         ui.section("คาดว่าสินค้าไหนจะขายได้เท่าไร")
         by_product = fc_mod.forecast_by_product(full, fc)
         if not by_product.empty:
+          with ui.card():
             st.dataframe(pd.DataFrame({
                 "สินค้า": by_product["สินค้า"],
                 "ส่วนแบ่งล่าสุด": by_product["ส่วนแบ่งล่าสุด"].map(lambda v: fmt.pct(v)),

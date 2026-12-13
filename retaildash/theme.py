@@ -63,6 +63,11 @@ html, body, [class*="st-"], button, input, textarea, select, .stMarkdown {
   font-family: %(font)s;
   -webkit-font-smoothing: antialiased;
 }
+/* ไอคอนของ Streamlit ใช้ฟอนต์ ligature ของตัวเอง ถ้าโดนฟอนต์หลักทับจะกลายเป็นข้อความดิบ */
+[data-testid="stIconMaterial"], span.material-icons, span.material-icons-outlined,
+span[class*="material-symbols"], .stMarkdown [data-testid="stIconMaterial"] {
+  font-family: "Material Symbols Rounded", "Material Icons" !important;
+}
 .stApp { background: %(page)s; }
 .block-container { padding: 2.5rem 2.5rem 4rem; max-width: 1240px; }
 #MainMenu, footer, header [data-testid="stToolbar"] { visibility: hidden; }
@@ -91,6 +96,19 @@ html, body, [class*="st-"], button, input, textarea, select, .stMarkdown {
 .rd-kpi-meta { font-size: 12.5px; color: %(secondary)s; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .rd-kpi-delta { font-size: 13px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .rd-kpi-delta span { font-weight: 400; color: %(secondary)s; }
+
+/* ---------- การ์ดครอบกราฟ ---------- */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+  background: %(surface)s; border: 1px solid %(border)s !important;
+  border-radius: %(radius_card)s; box-shadow: %(shadow)s;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
+  padding: 18px 20px 14px;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] .rd-caption { margin-bottom: 0; }
+div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stDataFrame"] {
+  border: none; box-shadow: none; border-radius: 0;
+}
 
 /* ---------- กล่องสรุป ---------- */
 .rd-note {
@@ -182,6 +200,9 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpis { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .rd-section { font-size: 16px; margin: 28px 0 12px; }
   .rd-note { font-size: 13.5px; padding: 12px 14px; }
+  div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
+    padding: 14px 12px 10px;
+  }
 }
 </style>
 """ % {

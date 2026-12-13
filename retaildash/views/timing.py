@@ -26,21 +26,25 @@ def render(df: pd.DataFrame, period_label: str) -> None:
         ])
 
     ui.section("วันไหนคนซื้อเยอะ")
-    st.plotly_chart(charts.weekday_bars(metrics.by_weekday(df)), use_container_width=True,
-                    config=charts.PLOTLY_CONFIG)
-    ui.caption("ใช้ยอดเฉลี่ยต่อวัน ไม่ใช่ผลรวม จึงไม่เอนเอียงเพราะบางวันมีจำนวนครั้งมากกว่า")
+    with ui.card():
+        st.plotly_chart(charts.weekday_bars(metrics.by_weekday(df)), use_container_width=True,
+                        config=charts.PLOTLY_CONFIG)
+        ui.caption("ใช้ยอดเฉลี่ยต่อวัน ไม่ใช่ผลรวม จึงไม่เอนเอียงเพราะบางวันมีจำนวนครั้งมากกว่า")
 
     channels = sorted(df["channel"].unique())
     if len(channels) > 1:
-        ui.section("แยกตามช่องทาง")
-        cols = st.columns(len(channels), gap="large")
+        ui.section("แยกตามช่องทาง", "ทุกกราฟใช้สเกลเดียวกัน จึงเทียบความสูงข้ามช่องทางได้ตรง ๆ")
+        per_channel = {ch: metrics.by_weekday(df[df["channel"] == ch]) for ch in channels}
+        y_max = max(float(w["revenue_avg"].max()) for w in per_channel.values())
+        cols = st.columns(len(channels), gap="medium")
         for col, ch in zip(cols, channels):
             with col:
-                st.markdown(f"**{CHANNEL_LABELS.get(ch, ch)}**")
-                st.plotly_chart(charts.weekday_bars(metrics.by_weekday(df[df["channel"] == ch]),
-                                                    show_values=False),
-                                use_container_width=True, config=charts.PLOTLY_CONFIG,
-                                key=f"wd_{ch}")
+                with ui.card():
+                    st.markdown(f"**{CHANNEL_LABELS.get(ch, ch)}**")
+                    st.plotly_chart(
+                        charts.weekday_bars(per_channel[ch], show_values=False,
+                                            y_max=y_max, short_labels=True),
+                        use_container_width=True, config=charts.PLOTLY_CONFIG, key=f"wd_{ch}")
         ui.caption("หน้าร้านกับออนไลน์คนละจังหวะ จึงวางแผนคนละแบบ")
 
     ui.section("ช่วงเวลาที่ขายดี")
@@ -48,9 +52,10 @@ def render(df: pd.DataFrame, period_label: str) -> None:
     if pivot.empty:
         st.info("ข้อมูลชุดนี้ไม่มีเวลาในบิล จึงแสดงตารางช่วงเวลาไม่ได้")
     else:
-        st.plotly_chart(charts.heatmap(pivot), use_container_width=True,
-                        config=charts.PLOTLY_CONFIG)
-        ui.caption("ช่องสีเข้มคือชั่วโมงที่ยอดขายรวมสูง")
+        with ui.card():
+            st.plotly_chart(charts.heatmap(pivot), use_container_width=True,
+                            config=charts.PLOTLY_CONFIG)
+            ui.caption("ช่องสีเข้มคือชั่วโมงที่ยอดขายรวมสูง")
         flat = pivot.stack()
         (dow, hour), value = flat.idxmax(), flat.max()
         ui.note(f'ช่วงที่ขายดีที่สุดคือ <b>วัน{fmt.thai_dow(dow)} {int(hour):02d}:00 น.</b> '

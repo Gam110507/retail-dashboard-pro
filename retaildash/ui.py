@@ -81,6 +81,11 @@ def kpi_row(cards: list[Kpi]) -> None:
                 unsafe_allow_html=True)
 
 
+def card():
+    """กล่องขาวครอบกราฟหนึ่งใบ — ใช้เป็น with ui.card(): เพื่อให้ทุกกราฟอยู่บนพื้นผิวเดียวกับการ์ดตัวเลข"""
+    return st.container(border=True)
+
+
 def pill(text: str, kind: str = "good") -> str:
     """ป้ายสถานะเล็ก ๆ พร้อมจุดสี — สีไม่ใช่ตัวบอกความหมายเพียงอย่างเดียว เพราะมีข้อความกำกับ"""
     color = STATUS.get(kind, INK["secondary"])

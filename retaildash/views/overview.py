@@ -28,21 +28,23 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     mtd = metrics.mtd_compare(full)
 
     cards = [
-        ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน"),
+        ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน",
+               accent=True),
         ui.Kpi("จำนวนบิล", f'{fmt.num(k["orders"])}', delta.get("orders"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(k["basket"]), delta.get("basket"), f"เทียบ {span} วันก่อน"),
     ]
     if mtd:
         cards.append(ui.Kpi(
             "เทียบเดือนก่อน", fmt.pct(mtd["mom"], sign=True) if mtd["mom"] is not None else "—",
-            note=f'{mtd["days_elapsed"]} วันแรกของเดือน', accent=True, tone=mtd["mom"]))
+            note=f'{mtd["days_elapsed"]} วันแรกของเดือน', tone=mtd["mom"]))
     ui.kpi_row(cards)
 
     ui.section("ยอดขายรายวัน")
     daily = metrics.daily_revenue(df)
-    st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
-                    config=charts.PLOTLY_CONFIG)
-    ui.caption("เส้นเข้มคือค่าเฉลี่ย 7 วัน ใช้ดูแนวโน้มโดยไม่ต้องสนใจความแกว่งรายวัน")
+    with ui.card():
+        st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
+                        config=charts.PLOTLY_CONFIG)
+        ui.caption("เส้นเข้มคือค่าเฉลี่ย 7 วัน ใช้ดูแนวโน้มโดยไม่ต้องสนใจความแกว่งรายวัน")
 
     best_day = daily.idxmax()
     if mtd:

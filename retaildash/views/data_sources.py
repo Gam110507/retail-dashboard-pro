@@ -10,6 +10,7 @@ import streamlit as st
 
 from .. import etl, fmt, storage, ui
 from ..config import CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
+from ..theme import STATUS
 
 STATUS_TH = {"success": "สำเร็จ", "warning": "สำเร็จ มีคำเตือน", "error": "ผิดพลาด",
              "empty": "ไม่พบไฟล์", "running": "กำลังทำงาน"}
@@ -75,12 +76,18 @@ def render(full: pd.DataFrame) -> None:
                         "good" if passed == len(checks) else "warning"),
                 unsafe_allow_html=True)
     ui.spacer(8)
-    st.dataframe(pd.DataFrame({
+    quality = pd.DataFrame({
         "ผล": ["ผ่าน" if c["ผ่าน"] else "ไม่ผ่าน" for c in checks],
         "ด่านตรวจ": [c["ด่านตรวจ"] for c in checks],
         "รายละเอียด": [c["รายละเอียด"] for c in checks],
-    }), use_container_width=True, hide_index=True, height=38 * (len(checks) + 1) + 3)
-    ui.caption("ถ้าข้อไหนไม่ผ่าน แดชบอร์ดจะขึ้นคำเตือนแทนที่จะแสดงตัวเลขผิด")
+    })
+    with ui.card():
+        st.dataframe(
+            quality.style.map(
+                lambda v: f"color: {STATUS['good' if v == 'ผ่าน' else 'critical']}; font-weight: 600",
+                subset=["ผล"]),
+            use_container_width=True, hide_index=True, height=35 * (len(checks) + 1) + 3)
+        ui.caption("ถ้าข้อไหนไม่ผ่าน แดชบอร์ดจะขึ้นคำเตือนแทนที่จะแสดงตัวเลขผิด")
 
     if not full.empty:
         ui.section("ข้อมูลแต่ละแหล่ง")
@@ -88,13 +95,14 @@ def render(full: pd.DataFrame) -> None:
                  .agg(แถว=("revenue", "size"), ยอด=("revenue", "sum"),
                       แรก=("order_date", "min"), ล่าสุด=("order_date", "max"))
                  .reset_index())
-        st.dataframe(pd.DataFrame({
-            "แหล่งข้อมูล": [CHANNEL_LABELS.get(c, c) for c in g["channel"]],
-            "จำนวนแถว": g["แถว"].map(lambda v: f"{v:,}"),
-            "ยอดขายรวม": g["ยอด"].map(fmt.baht),
-            "ตั้งแต่": [fmt.thai_date(d) for d in g["แรก"]],
-            "ถึง": [fmt.thai_date(d) for d in g["ล่าสุด"]],
-        }), use_container_width=True, hide_index=True)
+        with ui.card():
+            st.dataframe(pd.DataFrame({
+                "แหล่งข้อมูล": [CHANNEL_LABELS.get(c, c) for c in g["channel"]],
+                "จำนวนแถว": g["แถว"].map(lambda v: f"{v:,}"),
+                "ยอดขายรวม": g["ยอด"].map(fmt.baht),
+                "ตั้งแต่": [fmt.thai_date(d) for d in g["แรก"]],
+                "ถึง": [fmt.thai_date(d) for d in g["ล่าสุด"]],
+            }), use_container_width=True, hide_index=True)
 
     with st.expander("ไฟล์ที่ระบบอ่านอยู่"):
         files = etl.discover_files()
