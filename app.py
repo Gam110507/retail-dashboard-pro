@@ -20,8 +20,17 @@ from retaildash.views import (  # noqa: E402
     data_sources, forecast_view, monthly, overview, products, timing,
 )
 
+
+def _tab_title() -> str:
+    """ชื่อบนแท็บเบราว์เซอร์ — ตามชื่อร้านที่ตั้งไว้ในแอป"""
+    try:
+        return f"แดชบอร์ดยอดขาย | {ui.shop_name()}"
+    except Exception:  # noqa: BLE001 — ต่อฐานไม่ได้ก็ใช้ชื่อตั้งต้น
+        return f"แดชบอร์ดยอดขาย | {SETTINGS.shop_name}"
+
+
 st.set_page_config(
-    page_title=f"แดชบอร์ดยอดขาย | {SETTINGS.shop_name}",
+    page_title=_tab_title(),
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="auto",   # พับเมนูเองบนจอมือถือ
@@ -162,7 +171,7 @@ def sidebar(full: pd.DataFrame):
         st.divider()
         st.markdown('<div class="rd-side-label">ช่วงเวลา</div>', unsafe_allow_html=True)
         if whole_shop:
-            st.caption("หน้านี้ใช้ข้อมูลทั้งร้านย้อนหลังทั้งหมด ตัวกรองจึงปิดไว้")
+            st.caption("หน้านี้ดูข้อมูลทั้งร้านย้อนหลังทั้งหมด จึงเลือกช่วงเวลาไม่ได้")
         preset = st.selectbox("ช่วงเวลา", list(PRESETS), index=2, label_visibility="collapsed",
                               disabled=whole_shop)
         span = PRESETS[preset]

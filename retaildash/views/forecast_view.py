@@ -21,7 +21,7 @@ def _bundle(_daily: pd.Series, version: str, horizon: int, folds: int):
 
 
 def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
-    ui.page_title("พยากรณ์ยอดขาย", "ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับตัวกรองในเมนูข้าง")
+    ui.page_title("พยากรณ์ยอดขาย")
 
     daily = metrics.daily_revenue(full)
     if len(daily) < 400:
@@ -29,43 +29,38 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                    f"ตอนนี้มี {len(daily)} วัน")
         return
 
-    c1, c2, _ = st.columns([1, 1, 2])
+    c1, _ = st.columns([1, 3])
     with c1:
         horizon = st.selectbox("พยากรณ์ล่วงหน้า", [14, 30, 60, 90],
                                index=[14, 30, 60, 90].index(horizon_default)
                                if horizon_default in (14, 30, 60, 90) else 1,
                                format_func=lambda v: f"{v} วัน")
-    with c2:
-        folds = st.selectbox("งวดที่ใช้ทดสอบ", [3, 4, 5, 6], index=3,
-                             format_func=lambda v: f"{v} งวด",
-                             help="จำนวนช่วงเวลาในอดีตที่เอามาทดสอบว่าโมเดลทายแม่นแค่ไหน "
-                                  "ยิ่งมากยิ่งมั่นใจได้มากขึ้น")
+    # ตัวเลือกจำนวนงวดทดสอบอยู่ในกล่องรายละเอียดเชิงเทคนิคด้านล่าง
+    # อ่านค่าจาก session_state ก่อน เพราะต้องใช้คำนวณก่อนจะวาดกล่องนั้น
+    folds = int(st.session_state.get("fc_folds", 6))
 
     bt, fc = _bundle(daily, forecast_store.data_version(full), horizon, folds)
-
-    base = bt.summary[bt.summary["โมเดล"] != "โมเดลหลัก (ฤดูกาล+เทศกาล)"]["WAPE"].min()
-    improve = (base - bt.summary.iloc[0]["WAPE"]) / base if base else None
 
     miss = bt.month_total_error
     ui.headline(f'อีก {horizon} วันข้างหน้าคาดว่าจะขายได้ราว '
                 f'<b>{fmt.baht(fc["พยากรณ์"].sum())}</b> · '
-                f'ลองทายย้อนหลังกับเดือนที่ผ่านมาแล้วพลาดเฉลี่ย '
-                f'<b>±{fmt.pct(miss)}</b> ของยอดรวมทั้งงวด')
+                f'ลองทายย้อนหลังแล้ว คลาดเคลื่อนประมาณ <b>{fmt.pct(miss)}</b>')
 
     ui.kpi_row([
         ui.Kpi(f"คาดว่าจะขายได้ใน {horizon} วัน", fmt.baht(fc["พยากรณ์"].sum()),
-               note=f'อย่างน้อย {fmt.baht(fc["ต่ำสุด"].sum())} · อย่างมาก '
-                    f'{fmt.baht(fc["สูงสุด"].sum())}'),
-        ui.Kpi("ทายยอดรวมพลาดเฉลี่ย", f"±{fmt.pct(miss)}",
-               note="จากการลองทายย้อนหลังในช่วงที่โมเดลไม่เคยเห็น"),
-        ui.Kpi("แม่นกว่าการเดาแบบเดิม", fmt.pct(improve) if improve else "—",
-               note="เทียบกับการเดาจากค่าเฉลี่ยหรือปีก่อน"),
+               note="ตัวเลขที่น่าจะเป็นมากที่สุด"),
+        ui.Kpi("ถ้าขายได้น้อย–ขายได้ดี",
+               f'{fmt.baht(fc["ต่ำสุด"].sum())} – {fmt.baht(fc["สูงสุด"].sum())}',
+               note="ช่วงกว้างเพราะรวมวันที่เงียบสุดกับวันที่ดีสุดไว้ด้วย",
+               text_value=True),
+        ui.Kpi("คลาดเคลื่อนเฉลี่ย", fmt.pct(miss),
+               note="จากการลองทายย้อนหลังในช่วงที่ยังไม่เคยเห็นตัวเลข"),
     ])
 
-    ui.section(f"ยอดจริง 90 วันหลัง และพยากรณ์ {horizon} วันข้างหน้า")
+    ui.section(f"ยอดจริง 90 วันย้อนหลัง และพยากรณ์ {horizon} วันข้างหน้า")
     st.plotly_chart(charts.forecast_chart(daily, fc), use_container_width=True,
                     config=charts.PLOTLY_CONFIG)
-    ui.caption("แถบจาง ๆ คือช่วงที่ยอดจริงมีโอกาสตกอยู่ 80% — สั่งของเผื่อตามช่วงนี้")
+    ui.caption("แถบจางคือช่วงที่ยอดน่าจะอยู่ (มั่นใจ 8 ใน 10) · สั่งของเผื่อตามช่วงนี้")
 
     week = fc.head(7)
     best_day = week.loc[week["พยากรณ์"].idxmax()]
@@ -75,15 +70,15 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
 
     table = bt.summary.copy()
     table["คลาดเคลื่อนรายวัน"] = table["WAPE"].map(lambda v: fmt.pct(v))
-    table["MAPE"] = table["MAPE"].map(lambda v: fmt.pct(v))
+    table["คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)"] = table["MAPE"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนยอดรวมงวด"] = table["คลาดเคลื่อนยอดรวมงวด"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนเฉลี่ย (บาท/วัน)"] = table["RMSE"].map(lambda v: fmt.baht(v))
     left, right = st.columns(2, gap="large")
     with left:
         ui.section("อะไรทำให้ยอดขึ้น")
         model = fc_mod.fit(daily, lam=bt.best_lam)
-        st.plotly_chart(charts.factor_bars(model.coefficients()), use_container_width=True,
-                        config=charts.PLOTLY_CONFIG)
+        st.plotly_chart(charts.factor_bars(_readable_factors(model.coefficients())),
+                        use_container_width=True, config=charts.PLOTLY_CONFIG)
         ui.caption("วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์")
     with right:
         ui.section(f"คาดว่าสินค้าไหนจะขายได้กี่ชิ้น ใน {horizon} วัน")
@@ -104,15 +99,18 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                        "ดูตาราง “ควรสั่งอะไรบ้าง” ที่หน้าสินค้าขายดี")
 
     with st.expander("รายละเอียดเชิงเทคนิค — วิธีวัดความแม่นและเทียบกับวิธีอื่น"):
+        st.selectbox("งวดที่ใช้ทดสอบ", [3, 4, 5, 6], key="fc_folds",
+                     format_func=lambda v: f"{v} งวด",
+                     help="จำนวนช่วงเวลาในอดีตที่เอามาลองทายย้อนหลัง ยิ่งมากยิ่งมั่นใจได้มากขึ้น")
         st.markdown("**เทียบกับวิธีเดาแบบเดิม** แท่งสั้นกว่าคือแม่นกว่า "
                     "ทุกวิธีทดสอบด้วยข้อมูลชุดเดียวกัน")
         st.plotly_chart(charts.error_bars(bt.summary, "WAPE", "โมเดลหลัก (ฤดูกาล+เทศกาล)"),
                         use_container_width=True, config=charts.PLOTLY_CONFIG, key="cmp_bars")
         st.dataframe(ui.style_numbers(
-            table[["โมเดล", "คลาดเคลื่อนรายวัน", "MAPE",
+            table[["โมเดล", "คลาดเคลื่อนรายวัน", "คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)",
                    "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]],
-            right_cols=["คลาดเคลื่อนรายวัน", "MAPE", "คลาดเคลื่อนยอดรวมงวด",
-                        "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]),
+            right_cols=["คลาดเคลื่อนรายวัน", "คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)",
+                        "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]),
             use_container_width=True, hide_index=True)
         st.caption(f"คลาดเคลื่อนรายวันคือ WAPE · ความแม่นรายวันของโมเดลหลักคือ "
                    f"{fmt.pct(bt.accuracy)}")
@@ -138,10 +136,21 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
 1. **วันในสัปดาห์** — เสาร์อาทิตย์กับวันธรรมดาไม่เท่ากัน
 2. **วันเงินเดือนออก** — ต้นเดือนและวันที่ 25–28
 3. **เทศกาล** — สงกรานต์ ปีใหม่
-4. **แคมเปญมาร์เก็ตเพลส** — 9.9 / 10.10 / 11.11 / 12.12 และโปรกลางเดือน
+4. **วันโปรเลขเบิ้ล** — 9.9 / 10.10 / 11.11 / 12.12 และโปรกลางเดือน
 5. **แนวโน้มระยะยาว** และ **ฤดูกาลรายปี**
 
 เพราะใช้แต่ปัจจัยที่รู้วันล่วงหน้าได้ จึงพยากรณ์ไปข้างหน้าทีเดียว {horizon} วันโดยไม่ต้องเดาซ้อนเดา
 และตัวเลขความแม่นด้านบนมาจากช่วงเวลาที่โมเดล **ไม่เคยเห็นตอนฝึก** ทุกงวด
 ค่าปรับความเรียบของโมเดล (ridge λ) ที่เลือกได้รอบนี้คือ **{bt.best_lam}**
         """)
+
+
+def _readable_factors(coefs: pd.DataFrame) -> pd.DataFrame:
+    """เอาเฉพาะปัจจัยที่เจ้าของร้านอ่านรู้เรื่อง — ตัดแนวโน้มและฤดูกาลเชิงเทคนิคออก
+
+    เป็นการจัดการเฉพาะ "สิ่งที่เอามาแสดง" ไม่ได้แก้สูตรหรือโมเดล
+    """
+    labels = {"แคมเปญเลขเบิ้ล": "วันโปรเลขเบิ้ล (11.11, 12.12)"}
+    out = coefs[~coefs["ปัจจัย"].astype(str).str.startswith(("แนวโน้ม", "ฤดูกาลปี_"))].copy()
+    out["ปัจจัย"] = out["ปัจจัย"].map(lambda v: labels.get(v, v))
+    return out.reset_index(drop=True)

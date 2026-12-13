@@ -32,6 +32,19 @@ def verify(given: str, expected: str | None = None) -> bool:
     return hmac.compare_digest(given.strip().encode("utf-8"), expected.strip().encode("utf-8"))
 
 
+def is_owner() -> bool:
+    """คนที่เปิดอยู่ตอนนี้ใส่รหัสผ่านเข้ามาจริงไหม
+
+    ใช้ซ่อนเครื่องมือที่ไม่ควรให้คนทั่วไปที่ได้ลิงก์ไปกดเล่น
+    ไม่ได้ตั้งรหัสผ่านไว้ = ถือว่าเป็นลิงก์สาธารณะ จึงไม่ใช่เจ้าของร้าน
+    """
+    import streamlit as st  # noqa: PLC0415
+
+    if not is_enabled():
+        return False
+    return bool(st.session_state.get(STATE_KEY))
+
+
 def login_gate() -> bool:
     """ขวางหน้าแอปไว้จนกว่าจะใส่รหัสถูก — คืน True เมื่อผ่านแล้ว
 

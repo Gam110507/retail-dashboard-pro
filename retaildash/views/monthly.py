@@ -10,7 +10,7 @@ from ..config import CHANNEL_LABELS
 
 
 def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
-    ui.page_title("ยอดรายเดือน", "ดูทั้งปีย้อนหลัง ไม่ขึ้นกับช่วงวันที่ที่เลือก แต่ใช้ช่องทางและหมวดที่กรองไว้")
+    ui.page_title("ยอดรายเดือน", "ย้อนหลัง 12 เดือน (ช่วงเวลาในเมนูข้างไม่มีผลกับหน้านี้)")
 
     if full.empty:
         st.warning("ไม่มีข้อมูลในระบบ")
@@ -35,11 +35,12 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     ui.section("ยอดขายรายเดือน")
     st.plotly_chart(charts.month_bars(monthly.tail(13)),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
-    ui.caption("ตัวเลขบนแท่งคือเทียบกับเดือนก่อน · แท่งสีจางคือเดือนที่ยังไม่จบ "
-               "ซึ่งเทียบเฉพาะจำนวนวันเท่ากัน")
+    ui.caption("ตัวเลขบนแท่ง = เพิ่มหรือลดจากเดือนก่อน · แท่งสีจาง = เดือนนี้ที่ยังไม่จบ")
 
-    ui.section("ยอดขายแยกตามช่องทาง", period_label)
-    st.plotly_chart(charts.channel_bars(metrics.channel_split(df), CHANNEL_LABELS),
+    ui.section("ยอดขายแยกตามช่องทาง", "ย้อนหลัง 12 เดือน")
+    cutoff = full["order_date"].max() - pd.DateOffset(months=12)
+    year = full[full["order_date"] >= cutoff]
+    st.plotly_chart(charts.channel_bars(metrics.channel_split(year), CHANNEL_LABELS),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
 
     with st.expander("ตารางยอดรายเดือน"):

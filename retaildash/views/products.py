@@ -53,16 +53,16 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
     total_skus = len(all_products)
     top_one = all_products.iloc[0]
 
-    ui.headline(f'สินค้าขายดีที่สุดคือ <b>{top_one["product_name"]}</b> '
-                f'({fmt.baht(top_one["revenue"])}) · สินค้าเพียง <b>{n80} ตัว</b> จากทั้งหมด '
-                f'{total_skus} ตัว ทำยอดรวมกันได้ 80% กลุ่มนี้คือกลุ่มที่ห้ามของขาด')
+    ui.headline(f'สินค้า <b>{n80} จาก {total_skus} รายการ</b> ทำยอดได้ 80% ของร้าน '
+                f'ตัวพวกนี้ห้ามขาดของ · ขายดีที่สุดคือ '
+                f'<b>{top_one["product_name"]}</b> ({fmt.baht(top_one["revenue"])})')
 
     ui.kpi_row([
         ui.Kpi("สินค้าขายดีที่สุด", top_one["product_name"],
                note=f'{fmt.baht(top_one["revenue"])} · {fmt.pct(top_one["share"])} ของยอดขาย',
                text_value=True),
-        ui.Kpi("ทำยอดได้ 80%", f"{n80} ตัว", note=f"จากสินค้าทั้งหมด {total_skus} ตัว"),
-        ui.Kpi("สินค้าที่ขายได้", f"{total_skus} ตัว", note="ในช่วงที่เลือก"),
+        ui.Kpi("สินค้าหลัก", f"{n80} รายการ", note="ทำยอดรวมกันได้ 80% ของร้าน"),
+        ui.Kpi("สินค้าที่ขายได้", f"{total_skus} รายการ", note="ในช่วงที่เลือก"),
     ])
 
     ui.spacer(24)       # การ์ดกับแถวตัวเลือกชิดกันเกินไป
@@ -84,17 +84,26 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
     st.plotly_chart(charts.category_bars(_category_mix(df, token)),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
 
-    with st.expander("ต้องดูแลสินค้ากี่ตัวถึงจะคุมยอดได้ 80%"):
+    with st.expander("ดูรายชื่อสินค้าหลักของร้าน"):
+        core = all_products.head(n80).copy()
+        core_table = pd.DataFrame({
+            "อันดับ": range(1, len(core) + 1),
+            "สินค้า": core["product_name"],
+            "ยอดขาย": core["revenue"].map(fmt.baht),
+            "ส่วนแบ่ง": core["share"].map(lambda v: fmt.pct(v)),
+        })
+        st.dataframe(ui.style_numbers(core_table, right_cols=["ยอดขาย", "ส่วนแบ่ง"]),
+                     use_container_width=True, hide_index=True)
         st.plotly_chart(charts.pareto_line(all_products, n80=n80), use_container_width=True,
                         config=charts.PLOTLY_CONFIG)
-        ui.caption("เส้นบอกว่าสินค้ากี่ตัวแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
+        ui.caption("เส้นบอกว่าสินค้ากี่รายการแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
 
     _reorder_section(full if full is not None else df, stock)
 
-    ui.section("มาแรงและยอดตก", "เทียบ 28 วันล่าสุด กับ 28 วันก่อนหน้า")
+    ui.section("มาแรงและยอดตก", "4 สัปดาห์ล่าสุด เทียบ 4 สัปดาห์ก่อน")
     rf = _rising_falling(df, token, 28)
     if rf.empty:
-        st.info("ช่วงที่เลือกสั้นเกินกว่าจะเทียบ 28 วันสองช่วง ลองขยายช่วงวันที่")
+        st.info("ช่วงที่เลือกสั้นเกินกว่าจะเทียบสองช่วง ลองขยายช่วงวันที่ให้ยาวกว่า 8 สัปดาห์")
     else:
         up, down = st.columns(2, gap="large")
         with up:
@@ -114,7 +123,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         table["ส่วนแบ่ง"] = table["share"].map(lambda v: fmt.pct(v))
         st.dataframe(table[["อันดับ", "สินค้า", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"]],
                      use_container_width=True, hide_index=True)
-        st.download_button("ดาวน์โหลด CSV",
+        st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
                            all_products.to_csv(index=False).encode("utf-8-sig"),
                            file_name="สินค้าขายดี.csv", mime="text/csv")
 
@@ -123,8 +132,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
 def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
     """ตารางสั่งของตารางเดียวของทั้งแอป — ใช้ยอดพยากรณ์เป็นฐาน เรียงจากของที่จะหมดก่อน"""
     # เป็น fragment: เปลี่ยนจำนวนวันแล้วคิดใหม่เฉพาะตารางนี้ ไม่ต้องวาดทั้งหน้าใหม่
-    ui.section("ควรสั่งอะไรบ้าง", "เรียงจากของที่จะหมดก่อน · คิดจากยอดที่พยากรณ์ไว้ "
-                                 "ไม่ใช่ค่าเฉลี่ยย้อนหลัง")
+    ui.section("ควรสั่งอะไรบ้าง", "เรียงจากของที่จะหมดก่อน · คิดจากยอดที่คาดว่าจะขายได้")
     if stock is None or stock.empty:
         ui.note('ยังไม่มีข้อมูลของคงเหลือ · ส่งไฟล์สต๊อกเข้ามาที่หน้า <b>ข้อมูล</b> '
                 '(ตั้งชื่อไฟล์ให้มีคำว่า <b>stock</b> หรือ <b>คงเหลือ</b> '
@@ -151,12 +159,12 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
 
     need = plan[plan["reorder_qty"] > 0]
     if need.empty:
-        ui.headline(f'ของที่มีอยู่พอขายได้ครบ <b>{cover_days} วัน</b> ทุกตัว ยังไม่ต้องสั่งเพิ่ม')
+        ui.headline(f'ของที่มีอยู่พอขายได้ครบ <b>{cover_days} วัน</b> ทุกรายการ ยังไม่ต้องสั่งเพิ่ม')
         return
 
     first = need.iloc[0]
     ui.headline(f'ถ้าอยากมีของพอขายอีก <b>{cover_days} วัน</b> ต้องสั่งเพิ่ม '
-                f'<b>{len(need)} ตัว</b> · ตัวที่ด่วนที่สุดคือ '
+                f'<b>{len(need)} รายการ</b> · ตัวที่ด่วนที่สุดคือ '
                 f'<b>{first["product_name"]}</b> '
                 f'(เหลือพอขายอีก {first["days_left"]:.0f} วัน ควรสั่ง '
                 f'{first["reorder_qty"]:,.0f} ชิ้น)')
@@ -171,9 +179,9 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
         "ควรสั่งเพิ่ม": need["reorder_qty"].map(lambda v: f"{v:,.0f} ชิ้น"),
     })
     st.dataframe(ui.style_numbers(table, right_cols=list(table.columns)[1:]),
-                 use_container_width=True, hide_index=True)
-    ui.caption(f"ควรสั่งเพิ่ม = จำนวนที่คาดว่าจะขายได้ใน {cover_days} วัน − ของที่มีอยู่ · "
-               "ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับตัวกรองในเมนูข้าง")
+                 use_container_width=True, hide_index=True,
+                 height=35 * (min(len(table), 12) + 1) + 3)
+    ui.caption("ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับช่วงเวลาในเมนูข้าง")
 
 
 def _styled_rf(frame: pd.DataFrame):
@@ -193,8 +201,8 @@ def _styled_rf(frame: pd.DataFrame):
 def _fmt_rf(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({
         "สินค้า": frame["product_name"],
-        "28 วันก่อน": frame["ก่อนหน้า"].map(fmt.baht),
-        "28 วันล่าสุด": frame["ล่าสุด"].map(fmt.baht),
+        "4 สัปดาห์ก่อน": frame["ก่อนหน้า"].map(fmt.baht),
+        "4 สัปดาห์ล่าสุด": frame["ล่าสุด"].map(fmt.baht),
         "เปลี่ยนแปลง": frame["เปลี่ยนแปลง %"].map(
             lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—"),
     })

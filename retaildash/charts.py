@@ -292,7 +292,7 @@ def forecast_chart(history: pd.Series, fc: pd.DataFrame, history_days: int = 90)
         x=list(fc["วันที่"]) + list(fc["วันที่"])[::-1],
         y=list(fc["สูงสุด"]) + list(fc["ต่ำสุด"])[::-1],
         fill="toself", fillcolor="rgba(22,109,91,0.12)", line=dict(width=0),
-        hoverinfo="skip", name="ช่วงที่เป็นไปได้ 80%",
+        hoverinfo="skip", name="ช่วงที่ยอดน่าจะอยู่",
     ))
     fig.add_trace(go.Scatter(
         x=hist.index, y=hist.to_numpy(), mode="lines", name="ยอดขายจริง",

@@ -220,6 +220,10 @@ def today_vs_yesterday(df: pd.DataFrame) -> dict:
         return {}
     as_of = df["order_date"].max()
     day = as_of.normalize()
+    # ข้อมูลบางชุดไม่มีเวลาในบิล (ทุกบิลเป็น 00:00) จะเทียบ "ถึงเวลาเดียวกัน" ไม่ได้
+    has_clock = bool(df["order_date"].dt.time.nunique() > 1)
+    if not has_clock:
+        as_of = day + pd.Timedelta(hours=23, minutes=59, seconds=59)
     prev_day = day - pd.Timedelta(days=1)
     prev_as_of = as_of - pd.Timedelta(days=1)
 
@@ -242,7 +246,9 @@ def today_vs_yesterday(df: pd.DataFrame) -> dict:
         "date": day,
         "as_of": as_of,
         # ยังไม่จบวัน = บิลสุดท้ายยังไม่ถึงช่วงปิดร้าน จึงต้องบอกคนอ่านว่าเทียบถึงกี่โมง
-        "partial_day": bool(as_of.hour < 21),
+        # ข้อมูลที่ไม่มีเวลาในบิล ถือเป็นวันเต็มเสมอ จะได้ไม่ขึ้นยอดตกทั้งที่เทียบกันไม่ได้
+        "partial_day": bool(has_clock and as_of.hour < 21),
+        "has_clock": has_clock,
         "is_today": bool(day == pd.Timestamp.today().normalize()),
         "revenue": revenue,
         "orders": orders,

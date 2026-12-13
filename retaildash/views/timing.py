@@ -26,22 +26,28 @@ def render(df: pd.DataFrame, period_label: str) -> None:
                    note=f'เฉลี่ย {fmt.baht(summary["best_avg"])} ต่อวัน'),
             ui.Kpi("วันที่ขายน้อยที่สุด", f'วัน{fmt.thai_dow(summary["worst_dow"])}',
                    note=f'เฉลี่ย {fmt.baht(summary["worst_avg"])} ต่อวัน'),
-            ui.Kpi("ห่างกัน", fmt.pct(summary["gap"]), note="วันดีที่สุดเทียบวันแย่ที่สุด"),
+            ui.Kpi("ต่างกัน", fmt.pct(summary["gap"]), note="วันขายดีสุดเทียบวันเงียบสุด"),
         ])
 
     ui.section("วันไหนคนซื้อเยอะ")
     st.plotly_chart(charts.weekday_bars(metrics.by_weekday(df)), use_container_width=True,
                     config=charts.PLOTLY_CONFIG)
-    ui.caption("ใช้ยอดเฉลี่ยต่อวัน ไม่ใช่ผลรวม")
+    ui.caption("ตัวเลขคือยอดเฉลี่ยของวันนั้น")
 
     channels = sorted(df["channel"].unique())
     if len(channels) > 1:
-        ui.section("แยกตามช่องทาง", "ทุกกราฟใช้สเกลเดียวกัน จึงเทียบความสูงข้ามช่องทางได้ตรง ๆ")
+        ui.section("แยกตามช่องทาง")
         per_channel = {ch: metrics.by_weekday(df[df["channel"] == ch]) for ch in channels}
-        y_max = max(float(w["revenue_avg"].max()) for w in per_channel.values())
         st.plotly_chart(charts.weekday_by_channel(per_channel, CHANNEL_LABELS),
                         use_container_width=True, config=charts.PLOTLY_CONFIG, key="wd_all")
-        ui.caption("หน้าร้านกับออนไลน์คนละจังหวะ จึงวางแผนคนละแบบ")
+        best_bits = []
+        for ch, wd in per_channel.items():
+            if wd.empty:
+                continue
+            row = wd.loc[wd["revenue_avg"].idxmax()]
+            best_bits.append(f'{CHANNEL_LABELS.get(ch, ch)} ขายดีวัน{fmt.thai_dow(row["dow"])}')
+        if best_bits:
+            ui.caption(" · ".join(best_bits))
 
     ui.section("ช่วงเวลาที่ขายดี")
     pivot = metrics.hour_weekday_heat(df)
@@ -55,18 +61,10 @@ def render(df: pd.DataFrame, period_label: str) -> None:
             f'<span class="rd-rank-label">วัน{d} {h:02d}:00–{h + 1:02d}:00 น.</span>'
             f'<span class="rd-rank-value">{fmt.baht(v)}</span></div>'
             for i, (d, h, v) in enumerate(top3, 1)), unsafe_allow_html=True)
-        ui.caption("ช่วงเวลาที่ทำยอดรวมได้สูงสุด ควรมีคนอยู่ครบและของพร้อม")
-
+        span = period_label.split("·")[-1].strip() or "ช่วงที่เลือก"
+        ui.caption(f"ยอดรวมตลอด {span}ที่ผ่านมา · ควรมีคนอยู่ครบและของพร้อม")
         ui.spacer(8)
-    with st.expander("ดูทั้งสัปดาห์เป็นตารางสี"):
+        with st.expander("ดูทั้งสัปดาห์เป็นตารางสี"):
             st.plotly_chart(charts.heatmap(pivot), use_container_width=True,
                             config=charts.PLOTLY_CONFIG)
             ui.caption("ช่องสีเข้มคือชั่วโมงที่ยอดขายรวมสูง")
-
-    with st.expander("ตารางยอดเฉลี่ยรายวันในสัปดาห์"):
-        wd = metrics.by_weekday(df)
-        st.dataframe(pd.DataFrame({
-            "วัน": [fmt.thai_dow(d) for d in wd["dow"]],
-            "ยอดเฉลี่ยต่อวัน": wd["revenue_avg"].map(fmt.baht),
-            "บิลเฉลี่ยต่อวัน": wd["orders_avg"].map(lambda v: fmt.num(v, 1)),
-        }), use_container_width=True, hide_index=True)

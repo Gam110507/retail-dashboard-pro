@@ -25,7 +25,7 @@ LOGO_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
              ".webp": "image/webp", ".svg": "image/svg+xml"}
 
 #: กันไฟล์ใหญ่เกินจนฐานข้อมูลอืด — โลโก้ร้านไม่ควรเกินเท่านี้อยู่แล้ว
-MAX_LOGO_BYTES = 400_000
+MAX_LOGO_BYTES = 2_000_000
 
 DEFAULT_SHOP_NAME = "ร้านบ้านสวนค้าปลีก"
 
@@ -36,8 +36,7 @@ def to_data_uri(data: bytes, filename: str) -> str:
     if suffix not in LOGO_MIME:
         raise ValueError(f"ไฟล์โลโก้ต้องเป็น {' · '.join(sorted(LOGO_MIME))}")
     if len(data) > MAX_LOGO_BYTES:
-        raise ValueError(f"ไฟล์ใหญ่เกินไป (เกิน {MAX_LOGO_BYTES // 1000} KB) "
-                         "ลองย่อรูปก่อนอัปโหลด")
+        raise ValueError("ไฟล์ใหญ่เกินไป รับได้ไม่เกิน 2MB ลองย่อรูปก่อน")
     encoded = base64.b64encode(data).decode("ascii")
     return f"data:{LOGO_MIME[suffix]};base64,{encoded}"
 

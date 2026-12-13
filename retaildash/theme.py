@@ -214,6 +214,10 @@ span[data-baseweb="tag"] svg, span[data-baseweb="tag"] path { fill: %(accent_ink
 [data-testid="stFileUploaderDropzoneInstructions"] small { display: none !important; }
 [data-testid="stFileUploaderDropzoneInstructions"] > div::after {
   content: "ลากไฟล์มาวางตรงนี้ · ไฟล์ละไม่เกิน 200MB";
+}
+/* ช่องอัปโหลดโลโก้บอกเงื่อนไขของตัวเอง */
+.st-key-rd_logo_upload [data-testid="stFileUploaderDropzoneInstructions"] > div::after {
+  content: "รูป .png หรือ .jpg ไม่เกิน 2MB";
   font-size: 13px; color: %(secondary)s;
 }
 [data-testid="stFileUploader"] section button [data-testid="stMarkdownContainer"] { display: none !important; }
