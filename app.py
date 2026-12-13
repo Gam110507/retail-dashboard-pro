@@ -16,21 +16,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from retaildash import etl, fmt, metrics, storage, ui  # noqa: E402
 from retaildash.config import CHANNEL_LABELS, SETTINGS  # noqa: E402
-from retaildash.views import data_sources, forecast_view, overview, products, timing  # noqa: E402
+from retaildash.views import (  # noqa: E402
+    data_sources, forecast_view, monthly, overview, products, timing,
+)
 
 st.set_page_config(
     page_title=f"แดชบอร์ดยอดขาย | {SETTINGS.shop_name}",
     page_icon="📊",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",   # พับเมนูเองบนจอมือถือ
 )
 
 PAGES = {
-    "ภาพรวมยอดขาย": "overview",
+    "ยอดขายตอนนี้": "overview",
     "สินค้าขายดี": "products",
-    "วันและเวลาที่ขายดี": "timing",
+    "วันเวลาขายดี": "timing",
+    "ยอดรายเดือน": "monthly",
     "พยากรณ์ยอดขาย": "forecast",
-    "ข้อมูลและการอัปเดต": "data",
+    "ข้อมูล": "data",
 }
 
 PRESETS = {
@@ -55,7 +58,7 @@ def auto_refresh_if_stale() -> None:
     st.session_state["_auto_checked"] = True
     try:
         if etl.is_stale():
-            with st.spinner("ข้อมูลเก่ากว่ารอบที่ตั้งไว้ กำลังอัปเดตให้อัตโนมัติ..."):
+            with st.spinner("กำลังอัปเดตข้อมูลให้เป็นล่าสุด..."):
                 report = etl.run()
             if report.rows_new:
                 st.cache_data.clear()
@@ -63,22 +66,20 @@ def auto_refresh_if_stale() -> None:
         st.session_state["_auto_error"] = str(exc)
 
 
-def sidebar(full: pd.DataFrame) -> tuple[str, pd.Timestamp, pd.Timestamp, list[str], list[str], str]:
+def sidebar(full: pd.DataFrame):
     with st.sidebar:
-        st.markdown(f'<div class="rd-side-brand">{SETTINGS.shop_name}</div>', unsafe_allow_html=True)
-        st.markdown('<div class="rd-side-meta">แดชบอร์ดยอดขายและพยากรณ์</div>',
-                    unsafe_allow_html=True)
+        st.markdown(f'<div class="rd-brand">{SETTINGS.shop_name}</div>'
+                    '<div class="rd-brand-sub">แดชบอร์ดยอดขาย</div>', unsafe_allow_html=True)
 
         info = storage.last_run()
         if info and info.get("finished_at") is not None:
             stamp = pd.to_datetime(info["finished_at"]).strftime("%d/%m/%Y %H:%M")
             kind = {"success": "good", "warning": "warning", "error": "critical"}.get(
                 info.get("status", ""), "good")
-            st.markdown(ui.pill(f"ข้อมูลอัปเดต {stamp}", kind), unsafe_allow_html=True)
-        st.divider()
+            st.markdown(ui.pill(f"อัปเดต {stamp}", kind), unsafe_allow_html=True)
 
-        page = st.radio("เมนู", list(PAGES), label_visibility="collapsed")
         st.divider()
+        page = st.radio("เมนู", list(PAGES), label_visibility="collapsed")
 
         if full.empty:
             return page, pd.Timestamp.today(), pd.Timestamp.today(), [], [], "ไม่มีข้อมูล"
@@ -86,12 +87,15 @@ def sidebar(full: pd.DataFrame) -> tuple[str, pd.Timestamp, pd.Timestamp, list[s
         data_min = full["order_date"].min().normalize()
         data_max = full["order_date"].max().normalize()
 
-        st.markdown("**ช่วงเวลา**")
+        st.divider()
+        st.markdown('<div class="rd-side-label">ช่วงเวลา</div>', unsafe_allow_html=True)
         preset = st.selectbox("ช่วงเวลา", list(PRESETS), index=2, label_visibility="collapsed")
         span = PRESETS[preset]
         if span == "custom":
-            picked = st.date_input("เลือกช่วงวันที่", value=(data_max - dt.timedelta(days=29), data_max),
-                                   min_value=data_min.date(), max_value=data_max.date())
+            picked = st.date_input("เลือกช่วงวันที่",
+                                   value=(data_max - dt.timedelta(days=29), data_max),
+                                   min_value=data_min.date(), max_value=data_max.date(),
+                                   label_visibility="collapsed")
             if isinstance(picked, tuple) and len(picked) == 2:
                 start, end = pd.Timestamp(picked[0]), pd.Timestamp(picked[1])
             else:
@@ -102,22 +106,21 @@ def sidebar(full: pd.DataFrame) -> tuple[str, pd.Timestamp, pd.Timestamp, list[s
             start, end = data_max - pd.Timedelta(days=span - 1), data_max
         start = max(start, data_min)
 
-        st.markdown("**ช่องทางการขาย**")
+        st.markdown('<div class="rd-side-label">ช่องทางการขาย</div>', unsafe_allow_html=True)
         all_channels = sorted(full["channel"].unique())
-        channels = st.multiselect(
-            "ช่องทาง", all_channels, default=all_channels,
-            format_func=lambda c: CHANNEL_LABELS.get(c, c), label_visibility="collapsed")
+        channels = st.multiselect("ช่องทาง", all_channels, default=all_channels,
+                                  format_func=lambda c: CHANNEL_LABELS.get(c, c),
+                                  label_visibility="collapsed")
 
-        st.markdown("**หมวดสินค้า**")
+        st.markdown('<div class="rd-side-label">หมวดสินค้า</div>', unsafe_allow_html=True)
         all_cats = sorted(full["category"].unique())
         categories = st.multiselect("หมวดสินค้า", all_cats, default=[],
                                     placeholder="ทุกหมวด", label_visibility="collapsed")
 
         st.divider()
-        st.caption(f"ข้อมูลที่มี: {fmt.thai_date(data_min)} – {fmt.thai_date(data_max)}\n\n"
-                   f"ฐานข้อมูล: {'PostgreSQL' if SETTINGS.using_postgres else 'SQLite ในเครื่อง'}")
+        st.caption(f"ข้อมูล {fmt.thai_date(data_min)} – {fmt.thai_date(data_max)}")
 
-        label = f"{fmt.thai_date(start)} – {fmt.thai_date(end)} ({(end-start).days + 1} วัน)"
+        label = f"{fmt.thai_date(start)} – {fmt.thai_date(end)} · {(end - start).days + 1} วัน"
         return page, start, end, channels or all_channels, categories, label
 
 
@@ -130,25 +133,27 @@ def main() -> None:
 
     if st.session_state.get("_auto_error"):
         st.warning(f"อัปเดตข้อมูลอัตโนมัติไม่สำเร็จ: {st.session_state['_auto_error']} "
-                   "— ตัวเลขที่เห็นคือข้อมูลรอบล่าสุดที่อัปเดตสำเร็จ")
+                   "— ตัวเลขที่เห็นคือข้อมูลรอบล่าสุดที่สำเร็จ")
 
     if full.empty:
-        ui.page_title("ยังไม่มีข้อมูลในระบบ", "เริ่มต้นด้วยการนำเข้าไฟล์ยอดขาย")
-        ui.note('วางไฟล์ยอดขายไว้ในโฟลเดอร์ <b>data/raw</b> แล้วสั่ง '
-                '<code>python scripts/run_etl.py</code> '
+        ui.page_title("ยังไม่มีข้อมูล", "เริ่มด้วยการนำเข้าไฟล์ยอดขาย")
+        ui.note('วางไฟล์ไว้ในโฟลเดอร์ <b>data/raw</b> แล้วสั่ง <code>python scripts/run_etl.py</code> '
                 'หรือสร้างข้อมูลตัวอย่างด้วย <code>python scripts/generate_demo_data.py</code>')
         data_sources.render(full)
         return
 
     scoped = metrics.filter_period(full, start, end, channels, categories)
+    target = PAGES[page]
 
-    if PAGES[page] == "overview":
+    if target == "overview":
         overview.render(scoped, full, label)
-    elif PAGES[page] == "products":
+    elif target == "products":
         products.render(scoped, label)
-    elif PAGES[page] == "timing":
+    elif target == "timing":
         timing.render(scoped, label)
-    elif PAGES[page] == "forecast":
+    elif target == "monthly":
+        monthly.render(scoped, full, label)
+    elif target == "forecast":
         forecast_view.render(full, SETTINGS.forecast_horizon_days)
     else:
         data_sources.render(full)

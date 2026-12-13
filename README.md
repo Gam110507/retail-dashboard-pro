@@ -24,13 +24,16 @@
 <table>
 <tr>
 <td width="50%"><a href="assets/screenshots/02-products.png"><img src="assets/screenshots/02-products.png" alt="หน้าสินค้าขายดี"></a><br><sub>สินค้าขายดี · ส่วนแบ่งสะสม 80/20 · สินค้าที่กำลังมาและกำลังตก</sub></td>
-<td width="50%"><a href="assets/screenshots/03-timing.png"><img src="assets/screenshots/03-timing.png" alt="หน้าวันและเวลาที่ขายดี"></a><br><sub>วันในสัปดาห์ที่ขายดี แยกรายช่องทาง และตารางความร้อนรายชั่วโมง</sub></td>
+<td width="50%"><a href="assets/screenshots/03-timing.png"><img src="assets/screenshots/03-timing.png" alt="หน้าวันเวลาขายดี"></a><br><sub>วันในสัปดาห์ที่ขายดี แยกรายช่องทาง และตารางความร้อนรายชั่วโมง</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="assets/screenshots/04-forecast.png"><img src="assets/screenshots/04-forecast.png" alt="หน้าพยากรณ์ยอดขาย"></a><br><sub>พยากรณ์ 30 วัน พร้อมความแม่นที่วัดจากงวดที่โมเดลไม่เคยเห็น</sub></td>
-<td width="50%"><a href="assets/screenshots/05-data.png"><img src="assets/screenshots/05-data.png" alt="หน้าข้อมูลและการอัปเดต"></a><br><sub>แหล่งข้อมูล ด่านตรวจคุณภาพ บันทึกการทำความสะอาด และประวัติการอัปเดต</sub></td>
+<td width="50%"><a href="assets/screenshots/05-forecast.png"><img src="assets/screenshots/05-forecast.png" alt="หน้าพยากรณ์ยอดขาย"></a><br><sub>พยากรณ์ 30 วัน พร้อมความแม่นที่วัดจากงวดที่โมเดลไม่เคยเห็น</sub></td>
+<td width="50%"><a href="assets/screenshots/06-data.png"><img src="assets/screenshots/06-data.png" alt="หน้าข้อมูล"></a><br><sub>แหล่งข้อมูล ด่านตรวจคุณภาพ บันทึกการทำความสะอาด และประวัติการอัปเดต</sub></td>
 </tr>
 </table>
+
+เปิดจากมือถือได้เต็มรูปแบบ — ดู [ภาพก่อน-หลังการปรับดีไซน์](docs/redesign-before-after.md)
+และ [ระบบดีไซน์ที่ใช้](DESIGN.md)
 
 ---
 
@@ -156,8 +159,8 @@ retaildash/
   etl.py                    ขั้นตอนอัปเดตหนึ่งรอบ + ด่านตรวจคุณภาพ
   metrics.py                ตัวเลขทั้งหมดที่ใช้ตัดสินใจ (แยกจากการแสดงผล ทดสอบได้ตรง ๆ)
   forecast.py               โมเดลพยากรณ์ + backtest + เกณฑ์วัดความแม่น
-  charts.py / theme.py / ui.py   กราฟ จานสี และชิ้นส่วนหน้าตา
-  views/                    หน้าแต่ละหน้าของแดชบอร์ด
+  charts.py / theme.py / ui.py   กราฟ จานสี และชิ้นส่วนหน้าตา (ตาม DESIGN.md)
+  views/                    6 หน้าของแดชบอร์ด
 scripts/
   generate_demo_data.py     สร้างข้อมูลสาธิต 3 แหล่ง (ไม่สะอาดโดยตั้งใจ)
   run_etl.py                อัปเดตข้อมูลจากบรรทัดคำสั่ง ใช้กับ cron ได้
@@ -179,6 +182,7 @@ python -m pytest tests -q        # 24 passed
 
 ## เอกสารเพิ่มเติม
 
+- [ระบบดีไซน์ของแดชบอร์ด](DESIGN.md) และ [ภาพก่อน-หลัง](docs/redesign-before-after.md)
 - [คู่มือใช้งานสำหรับเจ้าของร้าน](docs/handover-th.md)
 - [วิธีขึ้นเว็บฟรีบน Streamlit Community Cloud](docs/deploy-streamlit-cloud.md)
 - [ตารางตรวจรับงานเทียบกับข้อตกลง](docs/requirements-checklist.md)
