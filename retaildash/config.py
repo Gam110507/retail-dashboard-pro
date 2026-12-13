@@ -74,6 +74,10 @@ class Settings:
     # "1" = ฐานข้อมูลนี้เป็นข้อมูลตัวอย่าง แอปจึงสร้างใหม่ทับได้ · ไม่ตั้ง = ห้ามลบอะไรทั้งสิ้น
     demo_data: bool = field(default_factory=lambda: (getenv("DEMO_DATA", "") or "").strip()
                             in {"1", "true", "True", "yes"})
+    # โฟลเดอร์ Google Drive ของร้าน + คีย์ service account (ตั้งใน Secrets เท่านั้น)
+    gdrive_folder_id: str = field(default_factory=lambda: getenv("GDRIVE_FOLDER_ID", "") or "")
+    google_service_account_json: str = field(
+        default_factory=lambda: getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "") or "")
     # ว่าง = ใช้ SQLite ในเครื่อง (ทำให้ deploy ฟรีบน Streamlit Cloud ได้ทันที)
     database_url: str = field(default_factory=lambda: getenv("DATABASE_URL", "") or "")
     sqlite_path: Path = field(default_factory=lambda: PROCESSED_DIR / "retail.sqlite")

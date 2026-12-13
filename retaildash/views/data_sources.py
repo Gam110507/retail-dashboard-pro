@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from .. import branding, demo, etl, fmt, storage, ui
+from .. import branding, demo, drive, etl, fmt, storage, ui
 from ..config import CHANNEL_LABELS, MAX_SOURCES, RAW_DIR, SETTINGS
 from ..theme import STATUS
 
@@ -46,27 +46,18 @@ def render(full: pd.DataFrame) -> None:
     left, right = st.columns([1, 2], gap="large")
     with left:
         if st.button("อัปเดตตอนนี้", type="primary", use_container_width=True):
-            with st.spinner("กำลังอ่านไฟล์และทำความสะอาด..."):
-                try:
-                    report = etl.run()
-                    st.cache_data.clear()
-                except Exception as exc:  # noqa: BLE001
-                    st.error(f"อัปเดตไม่สำเร็จ: {exc}")
-                else:
-                    if report.status == "empty":
-                        st.warning(report.message)
-                    else:
-                        msg = (f"อ่านไฟล์ได้ {report.rows_in:,} รายการ "
-                               f"เพิ่มเข้าระบบใหม่ {report.rows_new:,} รายการ")
-                        if report.stock_rows:
-                            msg += f" · อัปเดตของคงเหลือ {report.stock_rows:,} รายการ"
-                        st.session_state["_last_update_msg"] = msg
-                        st.rerun()
+            _run_update("กำลังดึงไฟล์และทำความสะอาด...")
         if st.session_state.get("_last_update_msg"):
             st.success(st.session_state.pop("_last_update_msg"))
     with right:
-        ui.note(f'ระบบตรวจและรวมยอดใหม่ให้เองทุก <b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
-                'เมื่อมีคนเปิดแดชบอร์ด ไม่ต้องกดเอง')
+        if drive.is_configured():
+            ui.note('โยนไฟล์ลงโฟลเดอร์ <b>Google Drive</b> ของร้าน ระบบดึงไปอัปเดตให้เอง'
+                    f'ทุก <b>{SETTINGS.refresh_every_hours} ชั่วโมง</b> '
+                    'หรืออัปโหลดตรงนี้ก็อัปเดตทันที')
+        else:
+            ui.note('อัปโหลดไฟล์ตรงนี้ <b>ระบบรวมเข้าระบบให้ทันที</b> ไม่ต้องกดปุ่มซ้ำ · '
+                    'อยากให้อัปเดตเองโดยไม่ต้องเปิดแอป ต่อโฟลเดอร์ Google Drive เพิ่มได้ '
+                    '(มีคู่มือทีละขั้นให้แล้ว)')
 
     uploaded = st.file_uploader(
         "เพิ่มไฟล์ยอดขายใหม่ หรือไฟล์ของคงเหลือ — รองรับ .csv และ .xlsx จากหน้าร้าน Shopee "
@@ -76,7 +67,10 @@ def render(full: pd.DataFrame) -> None:
         RAW_DIR.mkdir(parents=True, exist_ok=True)
         for file in uploaded:
             Path(RAW_DIR / file.name).write_bytes(file.getbuffer())
-        st.success(f"บันทึกแล้ว {len(uploaded)} ไฟล์ — กด “อัปเดตตอนนี้” เพื่อรวมเข้าระบบ")
+        # อัปโหลดแล้วรวมเข้าระบบให้เลย ร้านไม่ต้องกดปุ่มอีกขั้น
+        _run_update(f"กำลังรวม {len(uploaded)} ไฟล์เข้าระบบ...")
+
+    _drive_status()
 
     _shop_identity()
     _demo_tools()
@@ -166,6 +160,56 @@ def render(full: pd.DataFrame) -> None:
                 "เพิ่มใหม่": hist["rows_new"].map(lambda v: f"{int(v):,}" if pd.notna(v) else "—"),
                 "ผล": hist["status"].map(lambda s: STATUS_TH.get(s, s)),
             }), use_container_width=True, hide_index=True)
+
+
+def _run_update(spinner: str) -> None:
+    """อัปเดตข้อมูลหนึ่งรอบแล้วบอกผลเป็นภาษาร้าน — ใช้ทั้งปุ่มและตอนอัปโหลดไฟล์"""
+    with st.spinner(spinner):
+        try:
+            report = etl.run()
+            st.cache_data.clear()
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"อัปเดตไม่สำเร็จ: {exc}")
+            return
+    if report.status == "empty":
+        st.warning(report.message)
+        return
+    msg = (f"อ่านไฟล์ได้ {report.rows_in:,} รายการ "
+           f"เพิ่มเข้าระบบใหม่ {report.rows_new:,} รายการ")
+    if report.stock_rows:
+        msg += f" · อัปเดตของคงเหลือ {report.stock_rows:,} รายการ"
+    if report.drive.downloaded:
+        msg += f" · ดึงจาก Google Drive {len(report.drive.downloaded)} ไฟล์"
+    st.session_state["_last_update_msg"] = msg
+    st.rerun()
+
+
+def _drive_status() -> None:
+    """สถานะโฟลเดอร์ Google Drive — ไม่ได้ต่อไว้ก็ไม่ต้องขึ้นให้รก"""
+    if not drive.is_configured():
+        return
+    last = drive.last_sync()
+    if last:
+        ts = pd.to_datetime(last)
+        when = f"{fmt.thai_date(ts)} {ts:%H:%M} น."
+    else:
+        when = "ยังไม่เคยดึง"
+    with st.expander("โฟลเดอร์ Google Drive ของร้าน"):
+        st.markdown(ui.pill("เชื่อมต่อแล้ว", "good"), unsafe_allow_html=True)
+        ui.spacer(8)
+        st.caption(f"ดึงไฟล์ล่าสุดเมื่อ {when} · "
+                   "วางไฟล์ที่ export จาก Shopee / Lazada / POS หรือไฟล์สต๊อก "
+                   "ลงในโฟลเดอร์ได้เลย ระบบจะดึงไฟล์ใหม่และไฟล์ที่แก้ไขไปอัปเดตให้เอง "
+                   "ไฟล์เดิมจะไม่ถูกนับซ้ำ")
+        if st.button("ดึงจาก Google Drive ตอนนี้"):
+            with st.spinner("กำลังดึงไฟล์จาก Google Drive..."):
+                result = drive.sync()
+            if result.error:
+                st.error(f"ดึงไม่สำเร็จ: {result.error}")
+            else:
+                st.success(f"เจอ {result.found} ไฟล์ · ดึงใหม่ {len(result.downloaded)} ไฟล์")
+            if result.downloaded:
+                _run_update("กำลังรวมไฟล์ใหม่เข้าระบบ...")
 
 
 def _shop_identity() -> None:

@@ -6,3 +6,6 @@ SQLAlchemy>=2.0
 openpyxl>=3.1
 # ใช้เมื่อเก็บข้อมูลบน PostgreSQL (ไม่ตั้ง DATABASE_URL ก็ไม่ต้องติดตั้ง)
 psycopg2-binary>=2.9; platform_system != "Emscripten"
+# ใช้เมื่อต่อโฟลเดอร์ Google Drive (ไม่ตั้ง GDRIVE_FOLDER_ID ก็ไม่ได้ถูกเรียกใช้)
+google-api-python-client>=2.100
+google-auth>=2.25

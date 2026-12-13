@@ -38,6 +38,10 @@ def main() -> int:
         print(f"ผิดพลาด: {exc}")
         return 2
 
+    if report.drive.configured:
+        print(f"Google Drive : เจอ {report.drive.found} ไฟล์ · "
+              f"ดึงใหม่ {len(report.drive.downloaded)} ไฟล์"
+              + (f" · ผิดพลาด {report.drive.error}" if report.drive.error else ""))
     print(f"รอบที่    : {report.run_id}")
     print(f"อ่านได้   : {report.rows_in:,} แถว จาก {len(report.sources)} แหล่ง "
           f"({', '.join(report.sources)})")

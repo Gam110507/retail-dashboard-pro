@@ -1,12 +1,17 @@
 # อัปเดตข้อมูลอัตโนมัติ โดยไม่ต้องมีใครเปิดแดชบอร์ด
 #
-# ทำงานทุกวันเวลา 06:10 น. ตามเวลาไทย (23:10 UTC ของวันก่อนหน้า)
-# ถ้าเก็บข้อมูลบน PostgreSQL ให้ตั้งค่า secret ชื่อ DATABASE_URL ไว้ในรีโพ
+# ทำงานทุก 6 ชั่วโมง ดึงไฟล์ใหม่จากโฟลเดอร์ Google Drive ของร้านแล้วรวมเข้าฐานข้อมูล
+# โดยไม่ต้องมีใครเปิดแดชบอร์ด (แอปบน Streamlit Cloud หลับเมื่อไม่มีคนเปิด จึงพึ่งไม่ได้)
+#
+# secret ที่ต้องตั้งไว้ในรีโพ (Settings → Secrets and variables → Actions)
+#   DATABASE_URL                  ลิงก์ฐานข้อมูล Neon/PostgreSQL
+#   GDRIVE_FOLDER_ID              รหัสโฟลเดอร์ Google Drive ของร้าน (ไม่ต่อ Drive ก็ไม่ต้องตั้ง)
+#   GOOGLE_SERVICE_ACCOUNT_JSON   คีย์ service account ทั้งไฟล์ (วางทั้งก้อน)
 name: อัปเดตข้อมูลยอดขาย
 
 on:
   schedule:
-    - cron: "10 23 * * *"
+    - cron: "25 */6 * * *"
   workflow_dispatch:
 
 jobs:
@@ -26,6 +31,8 @@ jobs:
       - name: อัปเดตข้อมูลหนึ่งรอบ
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: python scripts/run_etl.py
 
       - name: ทดสอบระบบ

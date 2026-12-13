@@ -195,6 +195,7 @@ python -m pytest tests -q        # 24 passed
 - [ระบบดีไซน์ของแดชบอร์ด](DESIGN.md) และ [ภาพก่อน-หลัง](docs/redesign-before-after.md)
 - [คู่มือใช้งานสำหรับเจ้าของร้าน](docs/handover-th.md)
 - [วิธีขึ้นเว็บฟรีบน Streamlit Community Cloud](docs/deploy-streamlit-cloud.md)
+- [ต่อโฟลเดอร์ Google Drive ให้ข้อมูลอัปเดตเอง](docs/google-drive-setup.md)
 - [ตารางตรวจรับงานเทียบกับข้อตกลง](docs/requirements-checklist.md)
 
 ## สิทธิ์การใช้งาน

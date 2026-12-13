@@ -11,12 +11,12 @@
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
-from . import fmt, stock as stock_mod
+from . import drive as drive_mod, fmt, stock as stock_mod
 from .config import RAW_DIR, SETTINGS, MAX_SOURCES
 from . import storage
 from .sources import load_many
@@ -35,6 +35,7 @@ class EtlReport:
     status: str
     message: str = ""
     stock_rows: int = 0
+    drive: "drive_mod.SyncResult" = field(default_factory=lambda: drive_mod.SyncResult())
 
     @property
     def ok(self) -> bool:
@@ -98,10 +99,17 @@ def quality_checks(df: pd.DataFrame) -> list[dict]:
     return checks
 
 
-def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCES) -> EtlReport:
-    """อัปเดตข้อมูลหนึ่งรอบ"""
+def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCES,
+        pull_drive: bool = True) -> EtlReport:
+    """อัปเดตข้อมูลหนึ่งรอบ
+
+    ถ้าร้านต่อโฟลเดอร์ Google Drive ไว้ จะดึงไฟล์ใหม่จากโฟลเดอร์นั้นมาก่อนเสมอ
+    ต่อ Drive ไม่ได้ก็ยังอ่านไฟล์ที่มีอยู่ต่อไปตามปกติ
+    """
     engine = engine or storage.get_engine()
     storage.init_db(engine)
+
+    sync = drive_mod.sync(folder, engine) if pull_drive else drive_mod.SyncResult()
 
     found = discover_files(folder)
     stock_files = [f for f in found if stock_mod.is_stock_file(f)]
@@ -111,7 +119,8 @@ def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCE
         run_id = storage.start_run([], 0, engine)
         storage.finish_run(run_id, 0, "empty", f"ไม่พบไฟล์ข้อมูลใน {folder}", engine)
         return EtlReport(run_id, 0, 0, [], pd.DataFrame(), [], "empty",
-                         f"ไม่พบไฟล์ข้อมูลในโฟลเดอร์ {folder}", stock_rows=stock_rows)
+                         f"ไม่พบไฟล์ข้อมูลในโฟลเดอร์ {folder}", stock_rows=stock_rows,
+                         drive=sync)
 
     run_id = storage.start_run([f.name for f in files], 0, engine)
     try:
@@ -125,7 +134,7 @@ def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCE
         message = "" if not failed else "ด่านตรวจไม่ผ่าน: " + ", ".join(c["ด่านตรวจ"] for c in failed)
         storage.finish_run(run_id, rows_new, status, message, engine, rows_in=len(data))
         return EtlReport(run_id, len(data), rows_new, sorted(data["channel"].unique().tolist()),
-                         clean_log, checks, status, message, stock_rows=stock_rows)
+                         clean_log, checks, status, message, stock_rows=stock_rows, drive=sync)
     except Exception as exc:  # noqa: BLE001 — บันทึกความผิดพลาดไว้ในประวัติ แล้วส่งต่อให้ผู้เรียก
         storage.finish_run(run_id, 0, "error", str(exc), engine)
         raise
