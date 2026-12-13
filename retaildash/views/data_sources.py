@@ -42,9 +42,6 @@ def render(full: pd.DataFrame) -> None:
                f'{full["channel"].nunique() if not full.empty else 0} ช่องทาง', note=sources),
     ])
 
-    ui.spacer(8)
-    if st.button("อัปเดตตอนนี้", type="secondary"):
-        _run_update("กำลังดึงไฟล์และรวมเข้าระบบ...")
     if st.session_state.get("_last_update_msg"):
         st.success(st.session_state.pop("_last_update_msg"))
 
@@ -83,8 +80,16 @@ def render(full: pd.DataFrame) -> None:
             count += 1
         _run_update(f"กำลังรวม {count} ไฟล์เข้าระบบ...")
 
+    ui.spacer(10)
+    if st.button("รวมยอดใหม่ตอนนี้", type="secondary"):
+        _run_update("กำลังดึงไฟล์และรวมเข้าระบบ...")
+    ui.caption("อ่านไฟล์ที่ส่งเข้ามาแล้วทั้งหมดอีกรอบ "
+               "(รวมไฟล์ในโฟลเดอร์ Google Drive ถ้าต่อไว้) แล้วรวมยอดใหม่")
+
     _drive_status()
 
+    # 3) เว้นระยะก่อนกล่องโลโก้ ไม่ให้ไปติดกับคำอธิบายไฟล์สต๊อกด้านบน
+    ui.spacer(26)
     _shop_identity()
     _demo_tools()
 
@@ -246,7 +251,6 @@ def _shop_identity() -> None:
                 with st.container(key="rd_logo_upload"):
                     logo = st.file_uploader("เปลี่ยนโลโก้", type=["png", "jpg", "jpeg", "webp"],
                                             accept_multiple_files=False, key="logo_upload")
-                ui.caption("รูป .png หรือ .jpg ไม่เกิน 2MB")
                 if logo is not None:
                     try:
                         branding.save_logo(logo.getbuffer().tobytes(), logo.name)
