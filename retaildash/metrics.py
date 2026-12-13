@@ -10,6 +10,18 @@ import pandas as pd
 
 # ---------------------------------------------------------------- พื้นฐาน
 
+def frame_token(df: pd.DataFrame) -> str:
+    """ลายนิ้วมือสั้น ๆ ของตารางหนึ่งก้อน ใช้เป็นกุญแจของ cache
+
+    ถ้าส่งทั้งตารางเข้า cache ของ Streamlit มันจะไล่แฮชทุกแถว (28,000 แถว ≈ 47 มิลลิวินาที)
+    ซ้ำทุกจุดที่เรียก ทุกครั้งที่กด — ใช้ลายนิ้วมือสั้น ๆ แทนจึงเร็วกว่าหลายสิบเท่า
+    """
+    if df is None or df.empty:
+        return "ว่าง"
+    return (f"{len(df)}|{df['order_date'].max()}|{df['order_date'].min()}"
+            f"|{round(float(df['revenue'].sum()), 2)}")
+
+
 def filter_entities(df: pd.DataFrame, channels: list[str] | None = None,
                     categories: list[str] | None = None) -> pd.DataFrame:
     """กรองเฉพาะช่องทางและหมวด ไม่ตัดช่วงวัน

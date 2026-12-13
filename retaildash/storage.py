@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -131,20 +132,42 @@ def normalize_url(url: str) -> str:
     return url
 
 
-def get_engine(url: str | None = None) -> Engine:
-    url = normalize_url(url or SETTINGS.engine_url)
+@lru_cache(maxsize=8)
+def _engine_for(url: str) -> Engine:
+    """สร้าง engine ครั้งเดียวต่อหนึ่งลิงก์ฐานข้อมูล แล้วใช้ซ้ำ
+
+    ของเดิมสร้างใหม่ทุกครั้งที่เรียก = เปิดการเชื่อมต่อใหม่ทุกคำสั่ง ซึ่งกับฐานข้อมูล
+    ที่อยู่ไกล (Neon สิงคโปร์) เสียเวลาจับมือ TLS ใหม่ทุกครั้ง แอปเลยหน่วงทุกคลิก
+    """
     if url.startswith("sqlite"):
         Path(SETTINGS.sqlite_path).parent.mkdir(parents=True, exist_ok=True)
         return create_engine(url, future=True)
-    return create_engine(url, pool_pre_ping=True, future=True)
+    return create_engine(url, pool_pre_ping=True, pool_size=3, max_overflow=2,
+                         pool_recycle=280, future=True)
 
 
-def init_db(engine: Engine | None = None) -> None:
+def get_engine(url: str | None = None) -> Engine:
+    return _engine_for(normalize_url(url or SETTINGS.engine_url))
+
+
+#: engine ที่สร้างตารางเรียบร้อยแล้ว — จะได้ไม่ยิง CREATE TABLE IF NOT EXISTS ซ้ำทุกคำสั่ง
+_READY: set[int] = set()
+
+
+def init_db(engine: Engine | None = None, force: bool = False) -> None:
+    """สร้างตารางที่ยังไม่มี — ทำครั้งเดียวต่อ engine
+
+    เดิมฟังก์ชันอ่านข้อมูลทุกตัวเรียกอันนี้ก่อน = ยิง DDL 7 คำสั่งก่อนทุกคำถาม
+    กับฐานข้อมูลที่อยู่ไกลคือ 7 รอบไป-กลับที่เสียเปล่าทุกครั้ง
+    """
     engine = engine or get_engine()
+    if not force and id(engine) in _READY:
+        return
     ddl = _DDL_POSTGRES if engine.url.drivername.startswith("postgres") else _DDL_SQLITE
     with engine.begin() as con:
         for stmt in filter(None, (s.strip() for s in ddl.split(";"))):
             con.execute(text(stmt))
+    _READY.add(id(engine))
 
 
 def row_key(df: pd.DataFrame) -> pd.Series:

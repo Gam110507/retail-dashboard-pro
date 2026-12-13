@@ -66,14 +66,14 @@ def load_data() -> pd.DataFrame:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def load_stock(sales: pd.DataFrame) -> pd.DataFrame:
+def load_stock(_sales: pd.DataFrame, token: str) -> pd.DataFrame:
     """ของคงเหลือ — ร้านที่ยังไม่เคยส่งไฟล์สต๊อกมาจะได้ตารางว่าง ไม่ใช่ error
 
     ถ้าเป็นฐานข้อมูลตัวอย่างและยังไม่มีสต๊อกเลย จะแต่งให้เองหนึ่งครั้ง (ของร้านจริงไม่แตะ)
     """
     try:
         current = storage.load_stock()
-        if current.empty and demo.ensure_sample_stock(sales):
+        if current.empty and demo.ensure_sample_stock(_sales):
             current = storage.load_stock()
         return current
     except Exception:  # noqa: BLE001 — ฟีเจอร์เสริม ห้ามทำให้แดชบอร์ดเปิดไม่ได้
@@ -118,6 +118,15 @@ def auto_refresh_if_stale() -> None:
         st.session_state["_auto_error"] = str(exc)
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def _status_pills() -> tuple[bool, dict | None]:
+    """สถานะที่โชว์ในเมนูข้าง — ถามฐานข้อมูลนาทีละครั้งพอ ไม่ใช่ทุกครั้งที่กด"""
+    try:
+        return demo.is_demo(), storage.last_run()
+    except Exception:  # noqa: BLE001 — เมนูต้องขึ้นเสมอ
+        return False, None
+
+
 def sidebar(full: pd.DataFrame):
     with st.sidebar:
         logo = ui.shop_logo_src()
@@ -127,11 +136,11 @@ def sidebar(full: pd.DataFrame):
         st.markdown(f'<div class="rd-brand">{ui.shop_name()}</div>'
                     '<div class="rd-brand-sub">แดชบอร์ดยอดขาย</div>', unsafe_allow_html=True)
 
-        if demo.is_demo():
+        is_demo, info = _status_pills()
+        if is_demo:
             st.markdown(ui.pill("ข้อมูลตัวอย่างสำหรับทดลองใช้", "warning"),
                         unsafe_allow_html=True)
 
-        info = storage.last_run()
         if info and info.get("finished_at") is not None:
             ts = pd.to_datetime(info["finished_at"])
             stamp = f"{fmt.thai_date(ts)} {ts:%H:%M} น."
@@ -199,6 +208,7 @@ def main() -> None:
     auto_refresh_if_stale()
 
     full = load_data()
+    token = metrics.frame_token(full)       # กุญแจ cache ราคาถูก แทนการแฮชทั้งตาราง
     page, start, end, channels, categories, label = sidebar(full)
 
     if st.session_state.get("_bootstrap_error"):
@@ -226,7 +236,7 @@ def main() -> None:
     if target == "overview":
         overview.render(scoped, entity, label)
     elif target == "products":
-        products.render(scoped, label, load_stock(full), full)
+        products.render(scoped, label, load_stock(full, token), full)
     elif target == "timing":
         timing.render(scoped, label)
     elif target == "monthly":
