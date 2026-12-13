@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from .. import charts, fmt, forecast as fc_mod, metrics, ui
+from .. import charts, fmt, forecast as fc_mod, forecast_store, metrics, ui
 from ..theme import DIRECTION
 
 
@@ -26,9 +26,13 @@ def _rising_falling(_df: pd.DataFrame, token: str, days: int) -> pd.DataFrame:
 @st.cache_data(ttl=600, show_spinner=False)
 def _reorder_plan(_full: pd.DataFrame, _stock: pd.DataFrame, token: str,
                   cover_days: int) -> pd.DataFrame:
-    """ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด (ไม่ขึ้นกับตัวกรอง) เหมือนหน้าพยากรณ์"""
-    return fc_mod.reorder_plan(_full, metrics.daily_revenue(_full), cover_days=cover_days,
-                               stock=_stock)
+    """ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด (ไม่ขึ้นกับตัวกรอง) เหมือนหน้าพยากรณ์
+
+    ผลเก็บไว้ในฐานข้อมูลตามรุ่นของข้อมูล ข้อมูลไม่เปลี่ยนก็ไม่คำนวณใหม่
+    """
+    return forecast_store.reorder_plan(
+        _full, metrics.daily_revenue(_full), forecast_store.data_version(_full),
+        cover_days, _stock)
 
 
 @st.cache_data(ttl=600, show_spinner=False)

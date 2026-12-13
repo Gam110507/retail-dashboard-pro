@@ -133,11 +133,31 @@ def run(folder: Path | str = RAW_DIR, engine=None, max_sources: int = MAX_SOURCE
         status = "success" if not failed else "warning"
         message = "" if not failed else "ด่านตรวจไม่ผ่าน: " + ", ".join(c["ด่านตรวจ"] for c in failed)
         storage.finish_run(run_id, rows_new, status, message, engine, rows_in=len(data))
+        if rows_new:
+            _warm_calculations(engine)
         return EtlReport(run_id, len(data), rows_new, sorted(data["channel"].unique().tolist()),
                          clean_log, checks, status, message, stock_rows=stock_rows, drive=sync)
     except Exception as exc:  # noqa: BLE001 — บันทึกความผิดพลาดไว้ในประวัติ แล้วส่งต่อให้ผู้เรียก
         storage.finish_run(run_id, 0, "error", str(exc), engine)
         raise
+
+
+def _warm_calculations(engine=None) -> None:
+    """คำนวณพยากรณ์กับตารางสั่งของไว้ล่วงหน้าทันทีที่ข้อมูลเปลี่ยน
+
+    คนเปิดแดชบอร์ดคนแรกจะได้เห็นผลทันที ไม่ต้องรอทดสอบย้อนหลัง
+    """
+    try:
+        from . import forecast_store      # noqa: PLC0415 — เรียกเฉพาะท้ายรอบ ETL
+
+        sales = storage.load_sales(engine)
+        try:
+            stock = storage.load_stock(engine)
+        except Exception:  # noqa: BLE001
+            stock = None
+        forecast_store.warm(sales, stock, engine)
+    except Exception:  # noqa: BLE001 — งานเสริม ห้ามทำให้รอบ ETL ล้ม
+        pass
 
 
 def is_stale(engine=None, hours: int | None = None) -> bool:

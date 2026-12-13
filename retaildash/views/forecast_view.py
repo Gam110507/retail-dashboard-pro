@@ -8,12 +8,16 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from .. import charts, fmt, forecast as fc_mod, metrics, ui
+from .. import charts, fmt, forecast as fc_mod, forecast_store, metrics, ui
 
 
-@st.cache_data(show_spinner="กำลังทดสอบความแม่นย้อนหลัง...", ttl=3600)
-def _run_backtest(daily: pd.Series, horizon: int, folds: int):
-    return fc_mod.backtest(daily, horizon=horizon, folds=folds)
+@st.cache_data(show_spinner="กำลังคำนวณพยากรณ์...", ttl=3600)
+def _bundle(_daily: pd.Series, version: str, horizon: int, folds: int):
+    """ผลพยากรณ์ + ความแม่น — เก็บไว้ในฐานข้อมูลตามรุ่นของข้อมูล
+
+    ข้อมูลไม่เปลี่ยน = ไม่คำนวณใหม่ ต่อให้แอปรีสตาร์ตจน cache ในหน่วยความจำหายไปแล้ว
+    """
+    return forecast_store.forecast_bundle(_daily, version, horizon, folds)
 
 
 def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
@@ -37,8 +41,7 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                              help="จำนวนช่วงเวลาในอดีตที่เอามาทดสอบว่าโมเดลทายแม่นแค่ไหน "
                                   "ยิ่งมากยิ่งมั่นใจได้มากขึ้น")
 
-    bt = _run_backtest(daily, horizon, folds)
-    fc = fc_mod.forecast(daily, horizon, bt)
+    bt, fc = _bundle(daily, forecast_store.data_version(full), horizon, folds)
 
     base = bt.summary[bt.summary["โมเดล"] != "โมเดลหลัก (ฤดูกาล+เทศกาล)"]["WAPE"].min()
     improve = (base - bt.summary.iloc[0]["WAPE"]) / base if base else None
