@@ -61,6 +61,7 @@ def render(full: pd.DataFrame) -> None:
             "ไฟล์ยอดขาย", type=["csv", "xlsx", "xls"], accept_multiple_files=True,
             key="sales_upload")
         ui.caption("ไฟล์ที่ดาวน์โหลดจาก Shopee · Lazada · เครื่องขายหน้าร้าน หรือ Excel")
+        ui.spacer(14)   # บนมือถือสองช่องนี้ตกลงมาเรียงกัน ต้องมีระยะคั่น
     with stock_col:
         stock_files = st.file_uploader(
             "ไฟล์ของคงเหลือ", type=["csv", "xlsx", "xls"], accept_multiple_files=True,
@@ -235,51 +236,74 @@ def _drive_status() -> None:
 
 
 def _shop_identity() -> None:
-    """ให้ร้านใส่โลโก้และชื่อร้านของตัวเองได้ — ซ้ายโลโก้ ขวาชื่อร้าน"""
+    """โลโก้และชื่อร้านอยู่ในกล่องเดียวกัน กดบันทึกครั้งเดียวได้ทั้งคู่"""
     with st.expander("โลโก้และชื่อร้าน"):
-        logo_col, name_col = st.columns(2, gap="large")
+        with st.container(border=True, key="rd_shop_box"):
+            locked_name = SETTINGS.shop_name_from_secrets
+            locked_logo = bool(SETTINGS.shop_logo_url)
 
-        with logo_col:
-            current = ui.shop_logo_src()
-            if current:
-                st.markdown(f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
-                            unsafe_allow_html=True)
-            if SETTINGS.shop_logo_url:
-                ui.caption("โลโก้ตอนนี้มาจากลิงก์ที่ตั้งไว้ตอนติดตั้ง ถ้าอยากเปลี่ยนเป็นไฟล์ "
-                           "ให้เอาลิงก์นั้นออกก่อน")
-            else:
-                with st.container(key="rd_logo_upload"):
-                    logo = st.file_uploader("เปลี่ยนโลโก้", type=["png", "jpg", "jpeg", "webp"],
-                                            accept_multiple_files=False, key="logo_upload")
-                if logo is not None:
-                    try:
-                        branding.save_logo(logo.getbuffer().tobytes(), logo.name)
-                    except ValueError as exc:
-                        st.error(str(exc))
+            with st.form("shop_identity_form", border=False):
+                logo_col, name_col = st.columns([1, 1.3], gap="large")
+
+                with logo_col:
+                    st.markdown("**โลโก้ร้าน**")
+                    current = ui.shop_logo_src()
+                    if current:
+                        st.markdown(f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
+                                    unsafe_allow_html=True)
                     else:
-                        st.cache_data.clear()
-                        st.success("เปลี่ยนโลโก้แล้ว")
-                        st.rerun()
-                if branding.has_own_logo() and st.button("เอาออก"):
+                        ui.caption("ยังไม่ได้ใส่โลโก้ — เมนูข้างจะใช้ชื่อร้านแทน")
+                    if locked_logo:
+                        logo = None
+                        ui.caption("โลโก้ตอนนี้มาจากลิงก์ที่ตั้งไว้ตอนติดตั้ง "
+                                   "ถ้าอยากเปลี่ยนเป็นไฟล์ ให้เอาลิงก์นั้นออกก่อน")
+                    else:
+                        with st.container(key="rd_logo_upload"):
+                            logo = st.file_uploader(
+                                "เลือกรูปใหม่", type=["png", "jpg", "jpeg", "webp"],
+                                accept_multiple_files=False, key="logo_upload",
+                                label_visibility="collapsed")
+
+                with name_col:
+                    st.markdown("**ชื่อร้าน**")
+                    name = st.text_input("ชื่อร้าน", value=ui.shop_name(),
+                                         disabled=locked_name, label_visibility="collapsed")
+                    ui.caption("ชื่อร้านนี้ตั้งไว้ตอนติดตั้ง จึงแก้ที่นี่ไม่ได้" if locked_name
+                               else "ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
+
+                ui.spacer(12)
+                saved = st.form_submit_button("บันทึก", type="primary",
+                                              disabled=locked_name and locked_logo)
+
+            if saved:
+                _save_identity(logo, name, locked_name)
+
+            if not locked_logo and branding.has_own_logo():
+                if st.button("เอาโลโก้ออก"):
                     branding.clear_logo()
                     st.cache_data.clear()
                     st.rerun()
 
-        with name_col:
-            if SETTINGS.shop_name_from_secrets:
-                st.text_input("ชื่อร้าน", value=ui.shop_name(), disabled=True)
-                ui.caption("ชื่อร้านนี้ตั้งไว้ตอนติดตั้ง จึงแก้ที่นี่ไม่ได้")
-            else:
-                with st.form("shop_name_form", border=False):
-                    name = st.text_input("ชื่อร้าน", value=ui.shop_name())
-                    # คำอธิบายอยู่ใต้ช่องกรอกทันที ขอบซ้ายตรงกัน แล้วค่อยเป็นปุ่มบันทึก
-                    ui.caption("ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
-                    ui.spacer(10)
-                    if st.form_submit_button("บันทึก") and name.strip():
-                        branding.save_name(name)
-                        st.cache_data.clear()
-                        st.success("เปลี่ยนชื่อร้านแล้ว")
-                        st.rerun()
+
+def _save_identity(logo, name: str, locked_name: bool) -> None:
+    """บันทึกโลโก้และชื่อร้านในครั้งเดียว — ปุ่มเดียวคุมทั้งสองอย่าง"""
+    changed = []
+    if logo is not None:
+        try:
+            branding.save_logo(logo.getbuffer().tobytes(), logo.name)
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+        changed.append("โลโก้")
+    if not locked_name and name.strip() and name.strip() != ui.shop_name():
+        branding.save_name(name)
+        changed.append("ชื่อร้าน")
+    if not changed:
+        st.info("ยังไม่มีอะไรเปลี่ยน")
+        return
+    st.cache_data.clear()
+    st.success("บันทึก" + "และ".join(changed) + "แล้ว")
+    st.rerun()
 
 
 def _demo_tools() -> None:
