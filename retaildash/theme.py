@@ -273,8 +273,7 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 .st-key-rd_logo_upload [data-testid="stFileUploader"] section { padding: 10px 14px; }
 /* กฎ .stForm ด้านบนตั้งไว้สำหรับหน้าใส่รหัสผ่าน ฟอร์มในกล่องนี้ต้องเต็มความกว้าง */
 .st-key-rd_shop_box .stForm { max-width: none !important; margin: 0 !important; }
-/* กล่องโลโก้และชื่อร้านมีกรอบของตัวเอง จะได้เห็นว่าเนื้อหาอยู่ในหัวข้อนี้ */
-.st-key-rd_shop_box { max-width: 720px; }
+/* กล่องโลโก้และชื่อร้านมีกรอบของตัวเอง เต็มความกว้างเท่ากล่องอื่นในหน้า */
 
 /* ---------- หน้าใส่รหัสผ่าน ---------- */
 .rd-login { max-width: 380px; margin: 8vh auto 18px; text-align: center; }

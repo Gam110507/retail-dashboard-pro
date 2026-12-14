@@ -268,24 +268,28 @@ def _shop_identity() -> None:
                 else:
                     # รูปตัวอย่างชิดกับช่องเลือกไฟล์ ให้อ่านเป็นก้อนเดียวกัน
                     # ยังไม่มีโลโก้ก็ไม่ต้องเว้นช่องรูปไว้ ช่องเลือกไฟล์จะได้เริ่มตรงขอบ
+                    # รูป · ช่องเลือกไฟล์ · ปุ่มเอาออก อยู่แถวเดียวกัน อ่านเป็นชุดเดียว
+                    # บนมือถือ Streamlit จะวางซ้อนลงมาให้เอง
+                    removed = False
                     if current:
-                        pic, picker, _rest = st.columns([1, 5, 3], gap="small")
+                        pic, picker, rm_col = st.columns([1, 5, 2], gap="small")
+                    else:
+                        # ยังไม่มีโลโก้ก็ไม่เว้นช่องรูปไว้ ช่องเลือกไฟล์เริ่มตรงขอบเลย
+                        pic, picker, rm_col = None, *st.columns([6, 2], gap="small")
+                    if pic is not None:
                         with pic:
                             st.markdown(
                                 f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
                                 unsafe_allow_html=True)
-                    else:
-                        picker, _rest = st.columns([6, 3], gap="small")
                     with picker:
                         with st.container(key="rd_logo_upload"):
                             logo = st.file_uploader(
                                 "เลือกรูปใหม่", type=["png", "jpg", "jpeg", "webp"],
                                 accept_multiple_files=False, key="logo_upload",
                                 label_visibility="collapsed")
-                    removed = False
-                    if current and has_logo:
-                        rm_col, _ = st.columns([1, 4])
-                        with rm_col:
+                    with rm_col:
+                        if current and has_logo:
+                            ui.spacer(10)   # ให้ปุ่มอยู่กลางความสูงของช่องเลือกไฟล์
                             removed = st.form_submit_button("เอาโลโก้ออก")
                     ui.caption("ไม่ใส่โลโก้ก็ได้ เมนูข้างจะใช้ชื่อร้านแทน")
 
