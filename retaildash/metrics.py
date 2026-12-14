@@ -154,7 +154,7 @@ def by_month(df: pd.DataFrame) -> pd.DataFrame:
     คอลัมน์ `partial` บอกว่าแถวนั้นเป็นเดือนที่ยังไม่จบ
     """
     if df.empty:
-        return pd.DataFrame(columns=["month", "revenue", "mom", "yoy", "partial"])
+        return pd.DataFrame(columns=["month", "revenue", "mom", "yoy", "partial", "incomplete"])
     g = (df.groupby(df["order_date"].dt.to_period("M"))["revenue"].sum()
            .rename("revenue").reset_index())
     g.columns = ["month", "revenue"]
@@ -168,6 +168,16 @@ def by_month(df: pd.DataFrame) -> pd.DataFrame:
         g.loc[last, "partial"] = True
         g.loc[last, "mom"] = mtd["mom"]      # เทียบเฉพาะจำนวนวันที่ผ่านมาแล้วของทั้งสองเดือน
         g.loc[last, "yoy"] = mtd["yoy"]
+
+    # เดือนแรกสุดมักเริ่มกลางเดือน (ข้อมูลเพิ่งเริ่มเก็บ) ยอดจึงไม่ใช่ยอดทั้งเดือน
+    # เอาไปเป็นฐานเทียบเมื่อไร เดือนถัดมาจะขึ้นว่าโตพรวด และปีถัดมาจะขึ้นว่าโตพรวดอีกครั้ง
+    g["incomplete"] = g["partial"]
+    if len(g) and df["order_date"].min().day > 1:
+        g.loc[0, "incomplete"] = True
+        if len(g) > 1:
+            g.loc[1, "mom"] = float("nan")
+        if len(g) > 12:
+            g.loc[12, "yoy"] = float("nan")
     return g
 
 

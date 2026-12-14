@@ -36,8 +36,10 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                                if horizon_default in (14, 30, 60, 90) else 1,
                                format_func=lambda v: f"{v} วัน")
     # ตัวเลือกจำนวนงวดทดสอบอยู่ในกล่องรายละเอียดเชิงเทคนิคด้านล่าง
-    # อ่านค่าจาก session_state ก่อน เพราะต้องใช้คำนวณก่อนจะวาดกล่องนั้น
-    folds = int(st.session_state.get("fc_folds", 6))
+    # ต้องตั้งค่าเริ่มต้นไว้ก่อน ไม่งั้น selectbox จะไปหยิบตัวเลือกแรก (3 งวด)
+    # แล้วตัวเลขความแม่นจะเปลี่ยนไปเองหลังเปิดกล่องนั้นครั้งแรก
+    st.session_state.setdefault("fc_folds", 6)
+    folds = int(st.session_state["fc_folds"])
 
     bt, fc = _bundle(daily, forecast_store.data_version(full), horizon, folds)
 
@@ -54,7 +56,7 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                note="ช่วงกว้างเพราะรวมวันที่เงียบสุดกับวันที่ดีสุดไว้ด้วย",
                text_value=True),
         ui.Kpi("คลาดเคลื่อนเฉลี่ย", fmt.pct(miss),
-               note="จากการลองทายย้อนหลังในช่วงที่ยังไม่เคยเห็นตัวเลข"),
+               note="เอาข้อมูลเก่ามาทายล่วงหน้า แล้วเทียบกับยอดที่ขายได้จริง"),
     ])
 
     ui.section(f"ยอดจริง 90 วันย้อนหลัง และพยากรณ์ {horizon} วันข้างหน้า")
@@ -68,7 +70,8 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
             f'วันที่น่าจะดีที่สุดคือ <b>{fmt.thai_date(best_day["วันที่"])}</b> '
             f'({fmt.baht(best_day["พยากรณ์"])})')
 
-    table = bt.summary.copy()
+    table = _readable_methods(bt.summary)
+    # "โมเดล" เป็นศัพท์คนทำระบบ หน้าร้านเรียกว่า "วิธีทาย"
     table["คลาดเคลื่อนรายวัน"] = table["WAPE"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)"] = table["MAPE"].map(lambda v: fmt.pct(v))
     table["คลาดเคลื่อนยอดรวมงวด"] = table["คลาดเคลื่อนยอดรวมงวด"].map(lambda v: fmt.pct(v))
@@ -79,7 +82,9 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
         model = fc_mod.fit(daily, lam=bt.best_lam)
         st.plotly_chart(charts.factor_bars(_readable_factors(model.coefficients())),
                         use_container_width=True, config=charts.PLOTLY_CONFIG)
-        ui.caption("วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์")
+        ui.caption("วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์ · คิดทีละปัจจัย "
+                   "หลังหักผลของเดือนและเทศกาลออกแล้ว ตัวเลขจึงไม่เท่ากับหน้า วันเวลาขายดี "
+                   "ที่ดูยอดรวมตรง ๆ")
     with right:
         ui.section(f"คาดว่าสินค้าไหนจะขายได้กี่ชิ้น ใน {horizon} วัน")
         by_product = fc_mod.expected_units_by_product(full, fc, top_n=10)
@@ -92,9 +97,8 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                     by_product["forecast_units"].map(lambda v: f"{v:,.0f} ชิ้น"),
                 "เฉลี่ยต่อวัน": by_product["forecast_per_day"].map(lambda v: f"{v:,.1f} ชิ้น"),
             })
-            st.dataframe(ui.style_numbers(
-                product_table, right_cols=[f"คาดว่าจะขายได้ ({horizon} วัน)", "เฉลี่ยต่อวัน"]),
-                use_container_width=True, hide_index=True)
+            ui.table(product_table,
+                     right_cols=[f"คาดว่าจะขายได้ ({horizon} วัน)", "เฉลี่ยต่อวัน"])
             ui.caption("สินค้าขายดี 10 อันดับแรก · อยากรู้ว่าควรสั่งอะไรก่อน "
                        "ดูตาราง “ควรสั่งอะไรบ้าง” ที่หน้าสินค้าขายดี")
 
@@ -104,16 +108,18 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                      help="จำนวนช่วงเวลาในอดีตที่เอามาลองทายย้อนหลัง ยิ่งมากยิ่งมั่นใจได้มากขึ้น")
         st.markdown("**เทียบกับวิธีเดาแบบเดิม** แท่งสั้นกว่าคือแม่นกว่า "
                     "ทุกวิธีทดสอบด้วยข้อมูลชุดเดียวกัน")
-        st.plotly_chart(charts.error_bars(bt.summary, "WAPE", "โมเดลหลัก (ฤดูกาล+เทศกาล)"),
+        st.plotly_chart(charts.error_bars(_readable_methods(bt.summary), "WAPE",
+                                          _METHOD_LABELS["โมเดลหลัก (ฤดูกาล+เทศกาล)"]),
                         use_container_width=True, config=charts.PLOTLY_CONFIG, key="cmp_bars")
         st.dataframe(ui.style_numbers(
-            table[["โมเดล", "คลาดเคลื่อนรายวัน", "คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)",
-                   "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]],
+            table.rename(columns={"โมเดล": "วิธีทาย"})[
+                ["วิธีทาย", "คลาดเคลื่อนรายวัน", "คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)",
+                 "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]],
             right_cols=["คลาดเคลื่อนรายวัน", "คลาดเคลื่อนรายวัน (ถ่วงทุกวันเท่ากัน)",
                         "คลาดเคลื่อนยอดรวมงวด", "คลาดเคลื่อนเฉลี่ย (บาท/วัน)"]),
             use_container_width=True, hide_index=True)
-        st.caption(f"คลาดเคลื่อนรายวันคือ WAPE · ความแม่นรายวันของโมเดลหลักคือ "
-                   f"{fmt.pct(bt.accuracy)}")
+        st.caption(f"คลาดเคลื่อนรายวัน = เฉลี่ยแล้วทายพลาดกี่เปอร์เซ็นต์ของยอดขายในวันนั้น · "
+                   f"วิธีที่แอปใช้อยู่ทายถูกราว {fmt.pct(bt.accuracy)}")
 
         st.markdown("**หลักฐาน: ที่ทายไว้ เทียบกับของจริง**")
         folds_list = sorted(bt.detail["งวด"].unique(), key=lambda s: int(str(s).split()[-1]))
@@ -125,13 +131,15 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
                                 & (bt.per_fold["โมเดล"] == "โมเดลหลัก (ฤดูกาล+เทศกาล)")]
         if not fold_rows.empty:
             row = fold_rows.iloc[0]
-            st.caption(f'งวดนี้ทดสอบช่วง {row["ช่วงที่ทดสอบ"]} — ยอดจริง '
+            span_text = " ถึง ".join(fmt.thai_date(part)
+                                      for part in str(row["ช่วงที่ทดสอบ"]).split(" ถึง "))
+            st.caption(f'งวดนี้ทดสอบช่วง {span_text} — ยอดจริง '
                        f'{fmt.baht(row["ยอดจริงรวม"])} · ทายไว้ {fmt.baht(row["ยอดทายรวม"])} '
                        f'(ต่างกัน {fmt.pct(row["คลาดเคลื่อนยอดรวมงวด"])})')
 
-        st.markdown("**โมเดลทำงานอย่างไร**")
+        st.markdown("**แอปทายยอดจากอะไรบ้าง**")
         st.markdown(f"""
-โมเดลเรียนรู้ว่ายอดขายของร้านนี้ขึ้นกับ **สิ่งที่รู้ล่วงหน้าได้** เป็นหลัก
+แอปเรียนรู้จากยอดขายย้อนหลังของร้านนี้ว่ายอดขึ้นกับ **สิ่งที่รู้ล่วงหน้าได้** เป็นหลัก
 
 1. **วันในสัปดาห์** — เสาร์อาทิตย์กับวันธรรมดาไม่เท่ากัน
 2. **วันเงินเดือนออก** — ต้นเดือนและวันที่ 25–28
@@ -139,10 +147,21 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
 4. **วันโปรเลขเบิ้ล** — 9.9 / 10.10 / 11.11 / 12.12 และโปรกลางเดือน
 5. **แนวโน้มระยะยาว** และ **ฤดูกาลรายปี**
 
-เพราะใช้แต่ปัจจัยที่รู้วันล่วงหน้าได้ จึงพยากรณ์ไปข้างหน้าทีเดียว {horizon} วันโดยไม่ต้องเดาซ้อนเดา
-และตัวเลขความแม่นด้านบนมาจากช่วงเวลาที่โมเดล **ไม่เคยเห็นตอนฝึก** ทุกงวด
-ค่าปรับความเรียบของโมเดล (ridge λ) ที่เลือกได้รอบนี้คือ **{bt.best_lam}**
+เพราะใช้แต่ปัจจัยที่รู้วันล่วงหน้าได้ จึงทายไปข้างหน้าทีเดียว {horizon} วัน โดยไม่ต้องเดาซ้อนเดา
+ตัวเลขความแม่นด้านบนวัดจากช่วงเวลาที่ **ปิดคำตอบไว้ไม่ให้ระบบเห็นตอนเรียนรู้** ทุกงวด
+จึงเป็นความแม่นแบบใช้งานจริง ไม่ใช่การทายข้อสอบที่เคยเห็นเฉลยแล้ว
         """)
+
+
+#: ชื่อวิธีทายที่เอาไว้โชว์ — "โมเดล" เป็นคำของคนทำระบบ ไม่ใช่ของคนขายของ
+_METHOD_LABELS = {"โมเดลหลัก (ฤดูกาล+เทศกาล)": "วิธีที่แอปใช้ (ดูวัน เดือน เทศกาล)"}
+
+
+def _readable_methods(frame: pd.DataFrame) -> pd.DataFrame:
+    """เปลี่ยนเฉพาะชื่อที่เอาไปแสดง ตัวเลขทุกค่าเหมือนเดิม"""
+    out = frame.copy()
+    out["โมเดล"] = out["โมเดล"].map(lambda v: _METHOD_LABELS.get(v, v))
+    return out
 
 
 def _readable_factors(coefs: pd.DataFrame) -> pd.DataFrame:

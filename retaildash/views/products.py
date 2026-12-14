@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 from .. import charts, fmt, forecast as fc_mod, forecast_store, metrics, ui
-from ..theme import DIRECTION
+
 
 
 # ทุก cache ใช้ "ลายนิ้วมือ" ของตารางเป็นกุญแจ (metrics.frame_token) แทนการแฮชทั้งตาราง
@@ -54,7 +54,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
     top_one = all_products.iloc[0]
 
     ui.headline(f'สินค้า <b>{n80} จาก {total_skus} รายการ</b> ทำยอดได้ 80% ของร้าน '
-                f'ตัวพวกนี้ห้ามขาดของ · ขายดีที่สุดคือ '
+                f'สินค้ากลุ่มนี้ต้องไม่ปล่อยให้ขาด · ขายดีที่สุดคือ '
                 f'<b>{top_one["product_name"]}</b> ({fmt.baht(top_one["revenue"])})')
 
     ui.kpi_row([
@@ -92,8 +92,7 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
             "ยอดขาย": core["revenue"].map(fmt.baht),
             "ส่วนแบ่ง": core["share"].map(lambda v: fmt.pct(v)),
         })
-        st.dataframe(ui.style_numbers(core_table, right_cols=["ยอดขาย", "ส่วนแบ่ง"]),
-                     use_container_width=True, hide_index=True)
+        ui.table(core_table, right_cols=["อันดับ", "ยอดขาย", "ส่วนแบ่ง"], max_height=420)
         st.plotly_chart(charts.pareto_line(all_products, n80=n80), use_container_width=True,
                         config=charts.PLOTLY_CONFIG)
         ui.caption("เส้นบอกว่าสินค้ากี่รายการแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
@@ -108,10 +107,12 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         up, down = st.columns(2, gap="large")
         with up:
             st.markdown("**มาแรง**")
-            st.dataframe(_styled_rf(rf.head(5)), use_container_width=True, hide_index=True)
+            ui.table(_fmt_rf(rf.head(5)), right_cols=["4 สัปดาห์ก่อน", "4 สัปดาห์ล่าสุด"],
+                     direction_cols=["เปลี่ยนแปลง"], hide_on_phone=["4 สัปดาห์ก่อน"])
         with down:
             st.markdown("**ยอดตก**")
-            st.dataframe(_styled_rf(rf.tail(5)[::-1]), use_container_width=True, hide_index=True)
+            ui.table(_fmt_rf(rf.tail(5)[::-1]), right_cols=["4 สัปดาห์ก่อน", "4 สัปดาห์ล่าสุด"],
+                     direction_cols=["เปลี่ยนแปลง"], hide_on_phone=["4 สัปดาห์ก่อน"])
 
     with st.expander("ตารางสินค้าทั้งหมด"):
         table = all_products.copy()
@@ -121,8 +122,9 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         table["จำนวนชิ้น"] = table["qty"].map(lambda v: fmt.num(v))
         table["บิล"] = table["orders"].map(lambda v: fmt.num(v))
         table["ส่วนแบ่ง"] = table["share"].map(lambda v: fmt.pct(v))
-        st.dataframe(table[["อันดับ", "สินค้า", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"]],
-                     use_container_width=True, hide_index=True)
+        shown = table[["อันดับ", "สินค้า", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"]]
+        ui.table(shown, right_cols=["อันดับ", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"],
+                 max_height=460, hide_on_phone=["บิล", "จำนวนชิ้น"])
         st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
                            all_products.to_csv(index=False).encode("utf-8-sig"),
                            file_name="สินค้าขายดี.csv", mime="text/csv")
@@ -181,25 +183,15 @@ def _reorder_section(full: pd.DataFrame, stock: pd.DataFrame | None) -> None:
             lambda v: "—" if pd.isna(v) else f"{v:,.0f} วัน"),
         "ควรสั่งเพิ่ม": need["reorder_qty"].map(lambda v: f"{v:,.0f} ชิ้น"),
     })
-    st.dataframe(ui.style_numbers(table, right_cols=list(table.columns)[1:]),
-                 use_container_width=True, hide_index=True,
-                 height=35 * (min(len(table), 12) + 1) + 3)
-    ui.caption("เผื่อกันขาด = กันชนสำหรับสินค้าที่ยอดขึ้นลงแรง วันไหนขายดีกว่าปกติจะได้ไม่ขาด · "
-               "ใช้ยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับช่วงเวลาในเมนูข้าง")
-
-
-def _styled_rf(frame: pd.DataFrame):
-    """ระบายสีคอลัมน์เปลี่ยนแปลงตามทิศทาง — เขียวขึ้น แดงลง (ใช้เฉพาะกับทิศทาง)"""
-    table = _fmt_rf(frame)
-
-    def tone(value: str) -> str:
-        if value.startswith("+"):
-            return f"color: {DIRECTION['up']}; font-weight: 600"
-        if value.startswith("-"):
-            return f"color: {DIRECTION['down']}; font-weight: 600"
-        return ""
-
-    return table.style.map(tone, subset=["เปลี่ยนแปลง"])
+    ui.table(table, right_cols=list(table.columns)[1:],
+             max_height=482 if len(table) > 10 else None,
+             hide_on_phone=[f"คาดว่าจะขายได้ ({cover_days} วัน)", "เผื่อกันขาด"])
+    st.download_button("ดาวน์โหลดรายการที่ควรสั่ง (เปิดใน Excel ได้)",
+                       table.to_csv(index=False).encode("utf-8-sig"),
+                       file_name="ของที่ควรสั่ง.csv", mime="text/csv",
+                       key="dl_reorder")
+    ui.caption("เผื่อกันขาด = ของที่สั่งเพิ่มไว้สำหรับวันที่ขายดีกว่าปกติ ของจะได้ไม่ขาด · "
+               "คิดจากยอดขายทั้งร้านย้อนหลังทั้งหมด ไม่ขึ้นกับช่วงเวลาในเมนูข้าง")
 
 
 def _fmt_rf(frame: pd.DataFrame) -> pd.DataFrame:

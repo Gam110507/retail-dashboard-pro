@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -60,13 +61,32 @@ WHOLE_SHOP_PAGES = {"forecast"}
 
 
 def scroll_to_top_on_page_change(page: str) -> None:
-    """เปลี่ยนหน้าแล้วเลื่อนขึ้นบนสุด ไม่ใช่ค้างอยู่กลางหน้าเดิม"""
+    """เปลี่ยนหน้าแล้วเลื่อนขึ้นบนสุด และบนมือถือให้เมนูพับเองหลังเลือกหน้า
+
+    ต้องใช้ components.html เพราะ st.markdown ตัดแท็ก script ทิ้ง สคริปต์จึงไม่เคยทำงาน
+    """
     if st.session_state.get("_last_page") == page:
         return
+    first = "_last_page" not in st.session_state
     st.session_state["_last_page"] = page
-    st.markdown(
-        "<script>window.parent.document.querySelector('section.main, .stMain')"
-        "?.scrollTo({top: 0});</script>", unsafe_allow_html=True)
+    if first:
+        return      # เปิดแอปครั้งแรก อยู่บนสุดอยู่แล้ว ไม่ต้องพับเมนู
+    components.html(
+        """
+<script>
+const doc = window.parent.document;
+doc.querySelector('section.main, .stMain')?.scrollTo({top: 0, behavior: 'instant'});
+window.parent.scrollTo({top: 0, behavior: 'instant'});
+if (window.parent.innerWidth < 768) {
+  // บนมือถือเมนูทับเนื้อหาทั้งจอ เลือกหน้าแล้วต้องพับเองไม่งั้นต้องกดปิดทุกครั้ง
+  const close = doc.querySelector('[data-testid="stSidebarCollapseButton"] button')
+             || doc.querySelector('[data-testid="stSidebarCollapseButton"]');
+  close?.click();
+}
+</script>
+        """,
+        height=0,
+    )
 
 
 @st.cache_data(ttl=600, show_spinner="กำลังโหลดข้อมูลยอดขาย...")

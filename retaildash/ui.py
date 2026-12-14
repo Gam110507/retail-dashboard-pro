@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 from dataclasses import dataclass
 
+import pandas as pd
 import streamlit as st
 
 from . import branding, fmt
@@ -75,6 +76,7 @@ class Kpi:
     good_when_up: bool = True
     tone: float | None = None   # ใส่ค่าบวก/ลบ เพื่อให้ตัวเลขใหญ่เป็นสีขึ้น/ลง
     text_value: bool = False    # ค่าเป็นข้อความ (เช่น ชื่อสินค้า) ใช้ขนาดเล็กลง
+    quiet_delta: bool = False   # ลูกศรสีเทา: ใช้กับยอดรายวันที่ขึ้นลงเป็นปกติ สีแดงเก็บไว้ให้เรื่องที่ต้องลงมือทำ
 
 
 def _kpi_html(card: Kpi) -> str:
@@ -87,7 +89,8 @@ def _kpi_html(card: Kpi) -> str:
     if card.delta is not None:
         up = card.delta >= 0
         good = up if card.good_when_up else not up
-        color = DIRECTION["up"] if good else DIRECTION["down"]
+        color = INK["secondary"] if card.quiet_delta else (
+            DIRECTION["up"] if good else DIRECTION["down"])
         arrow = "↑" if up else "↓"
         body += (f'<div class="rd-kpi-delta" style="color:{color}">{arrow} {fmt.pct(abs(card.delta))}'
                  + (f' <span>{html.escape(card.note)}</span>' if card.note else "") + "</div>")
@@ -137,6 +140,46 @@ def style_numbers(frame, direction_cols: list[str] | None = None,
     if right_cols:
         styled = styled.set_properties(subset=right_cols, **{"text-align": "right"})
     return styled
+
+
+def table(frame, right_cols: list[str] | None = None,
+          direction_cols: list[str] | None = None, max_height: int | None = None,
+          hide_on_phone: list[str] | None = None) -> None:
+    """ตารางอ่านง่ายแบบ HTML — ตัวเลขชิดขวาจริง ๆ และเลื่อนในกรอบตัวเองบนมือถือ
+
+    ตารางสำเร็จรูปของ Streamlit วาดด้วย canvas จึงสั่งชิดขวาไม่ได้ และมีแถบเครื่องมือ
+    ภาษาอังกฤษที่แก้คำไม่ได้ ตารางที่ตัวเลขสำคัญจึงวาดเอง
+    """
+    right = set(c for c in (right_cols or []) if c in frame.columns)
+    # บนมือถือจอแคบ คอลัมน์รองซ่อนไว้ก่อน เหลือเฉพาะตัวที่ต้องตัดสินใจ
+    hidden = set(c for c in (hide_on_phone or []) if c in frame.columns)
+    direction = set(c for c in (direction_cols or []) if c in frame.columns)
+    cols = list(frame.columns)
+
+    def klass_of(c) -> str:
+        parts = ["num"] if (c in right or c in direction) else []
+        if c in hidden:
+            parts.append("hide-sm")
+        return " ".join(parts)
+
+    head = "".join(f'<th class="{klass_of(c)}">{html.escape(str(c))}</th>' for c in cols)
+    rows = []
+    for _, row in frame.iterrows():
+        cells = []
+        for c in cols:
+            text = "" if pd.isna(row[c]) else str(row[c])
+            klass = klass_of(c)
+            if c in direction and text.startswith("+"):
+                klass += " up"
+            elif c in direction and text.startswith("-"):
+                klass += " down"
+            cells.append(f'<td class="{klass.strip()}">{html.escape(text)}</td>')
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+
+    style = f' style="max-height:{max_height}px"' if max_height else ""
+    st.markdown(f'<div class="rd-table-wrap"{style}><table class="rd-table">'
+                f"<thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>",
+                unsafe_allow_html=True)
 
 
 def pill(text: str, kind: str = "good") -> str:

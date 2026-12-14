@@ -34,16 +34,16 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
     _today_cards(metrics.today_vs_yesterday(df))
 
     ui.section("ช่วงที่เลือก")
-    cards = [
+    # ทุกแถวบนหน้านี้มีการ์ด 3 ใบเท่ากัน ตัวเลขเทียบเดือนอยู่เป็นบรรทัดสรุปใต้แถว
+    ui.kpi_row([
         ui.Kpi("ยอดขาย", fmt.baht(k["revenue"]), delta.get("revenue"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("จำนวนบิล", f'{fmt.num(k["orders"])}', delta.get("orders"), f"เทียบ {span} วันก่อน"),
         ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(k["basket"]), delta.get("basket"), f"เทียบ {span} วันก่อน"),
-    ]
-    if mtd:
-        cards.append(ui.Kpi(
-            "เทียบเดือนก่อน", fmt.pct(mtd["mom"], sign=True) if mtd["mom"] is not None else "—",
-            note=f'{mtd["days_elapsed"]} วันแรกของเดือน', tone=mtd["mom"]))
-    ui.kpi_row(cards)
+    ])
+    if mtd and mtd["mom"] is not None:
+        word = "มากกว่า" if mtd["mom"] >= 0 else "น้อยกว่า"
+        ui.caption(f'เดือนนี้ {mtd["days_elapsed"]} วันแรก ขายได้{word}เดือนก่อนช่วงเดียวกัน '
+                   f'{fmt.pct(abs(mtd["mom"]))}')
 
     ui.section("ยอดขายรายวัน")
     st.plotly_chart(charts.revenue_line(daily), use_container_width=True,
@@ -60,15 +60,21 @@ def _today_cards(today: dict) -> None:
     if today["partial_day"]:
         clock = f'{today["as_of"]:%H:%M}'
         ui.section(f"ล่าสุด {when} (ถึง {clock} น.)",
-                   f"เทียบกับ {prev} ถึงเวลาเดียวกัน จะได้ไม่เอาครึ่งวันไปเทียบทั้งวัน")
+                   f"เทียบกับ {prev} ถึงเวลาเดียวกัน จะได้ไม่เอาครึ่งวันไปเทียบทั้งวัน · "
+                   "ยอดวันต่อวันขึ้นลงแรงเป็นปกติ ดูแนวโน้มจากกราฟด้านล่างจะชัดกว่า")
         note = f"เทียบ {prev} ถึง {clock} น."
     else:
-        ui.section(f"ล่าสุด {when}", f"ยอดทั้งวัน เทียบกับทั้งวันของ {prev}")
+        ui.section(f"ล่าสุด {when}", f"ยอดทั้งวัน เทียบกับทั้งวันของ {prev} · "
+                   "ยอดวันต่อวันขึ้นลงแรงเป็นปกติ ดูแนวโน้มจากกราฟด้านล่างจะชัดกว่า")
         note = f"เทียบ {prev} ทั้งวัน"
     ui.kpi_row([
-        ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note),
-        ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note),
-        ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(today["basket"]), today["delta_basket"], note),
+        # ขึ้นลงรายวันใช้ลูกศรสีเทา สีแดงเก็บไว้ให้เรื่องที่ต้องลงมือทำ เช่น ของใกล้หมด
+        ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note,
+               quiet_delta=True),
+        ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note,
+               quiet_delta=True),
+        ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(today["basket"]), today["delta_basket"], note,
+               quiet_delta=True),
     ])
 
 

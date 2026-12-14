@@ -167,6 +167,34 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   border: 1px solid %(border)s; border-radius: %(radius_card)s; overflow: hidden;
 }
 [data-testid="stDataFrame"] * { font-family: %(font)s !important; }
+[data-testid="stDataFrame"] { max-width: 100%% !important; }
+/* แถบเครื่องมือมุมบนของตารางเป็นภาษาอังกฤษล้วนและแก้คำไม่ได้ — ซ่อนไว้
+   ตารางไหนต้องโหลดออกไปใช้ต่อ มีปุ่มภาษาไทยของเราเองอยู่ใต้ตาราง */
+[data-testid="stElementToolbar"] { display: none !important; }
+
+/* ---------- ตารางที่วาดเอง ---------- */
+/* ตัวเลขต้องชิดขวาและหลักตรงกัน ตารางสำเร็จรูปวาดด้วย canvas จึงสั่งไม่ได้ */
+.rd-table-wrap {
+  overflow: auto; border: 1px solid %(border)s; border-radius: %(radius_card)s;
+  background: %(surface)s; margin-bottom: 10px;
+}
+.rd-table { width: 100%%; border-collapse: collapse; font-size: 14px; }
+.rd-table th {
+  position: sticky; top: 0; z-index: 1; background: %(surface)s;
+  text-align: left; font-weight: 600; font-size: 12.5px; color: %(secondary)s;
+  padding: 10px 14px; border-bottom: 1px solid %(border)s; white-space: nowrap;
+}
+.rd-table td {
+  padding: 10px 14px; border-bottom: 1px solid %(border)s; color: %(primary)s;
+  white-space: nowrap;
+}
+.rd-table tbody tr:last-child td { border-bottom: none; }
+.rd-table tbody tr:hover td { background: %(page)s; }
+.rd-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rd-table td.up { color: %(up)s; font-weight: 600; }
+.rd-table td.down { color: %(down)s; font-weight: 600; }
+/* คอลัมน์ชื่อสินค้ายาว ๆ ให้ตัดบรรทัดได้ ไม่ดันตารางจนล้นจอ */
+.rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 120px; }
 
 /* ---------- ส่วนขยาย ---------- */
 /* ไม่มีกรอบ เหลือเส้นคั่นบาง ๆ กับลูกศร — กล่องสี่เหลี่ยมซ้อนกันหลายใบคือสิ่งที่ทำให้ดูเป็นเทมเพลต */
@@ -180,7 +208,10 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 }
 [data-testid="stExpander"] summary:hover { color: %(accent)s; }
 /* เนื้อในกล่องพับ — ต้องมีระยะหายใจใต้เส้นหัวข้อ ไม่ใช่ชิดขอบบน */
-[data-testid="stExpander"] [data-testid="stExpanderDetails"] { padding: 16px 0 18px !important; }
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+  padding: 16px 0 18px 16px !important;
+  border-left: 2px solid %(border)s !important;   /* กางอยู่ = มีเส้นบอกขอบเขตเนื้อหา */
+}
 
 /* ---------- ปุ่มและอินพุต ---------- */
 .stButton > button {
@@ -229,6 +260,14 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 .stRadio div[role="radiogroup"] label p { color: %(primary)s !important; }
 
 .rd-kpis-narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 620px; }
+
+/* ป้ายตัวกรองในเมนูข้าง — ตัวเล็กลงหน่อยจะได้เรียงต่อกันในบรรทัดเดียวกัน ไม่ใช่บรรทัดละป้าย */
+[data-testid="stSidebar"] [data-testid="stMultiSelectTagsContainer"] [data-tag] {
+  font-size: 11.5px; max-width: 100%%; margin: 2px 4px 2px 0; padding: 1px 4px 1px 8px;
+}
+[data-testid="stSidebar"] [data-testid="stMultiSelectTagsContainer"] [data-tag] > span {
+  max-width: 100%%;
+}
 
 /* กล่องโลโก้และชื่อร้าน — เป็นเนื้อของกล่องพับตรง ๆ ขอบซ้ายตรงกับช่องอัปโหลดด้านบน */
 .st-key-rd_logo_upload [data-testid="stFileUploader"] section { padding: 10px 14px; }
@@ -281,9 +320,15 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpi-delta, .rd-kpi-meta { font-size: 11.5px; }
   /* 2x2 — เห็นการ์ดครบในจอเดียว ไม่ต้องเลื่อนผ่าน 6 ใบกว่าจะถึงกราฟ */
   .rd-kpis, .rd-kpis-narrow { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* เหลือใบเดียวบรรทัดสุดท้าย ให้กินเต็มความกว้าง ไม่ใช่ลอยอยู่ครึ่งเดียว */
+  .rd-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* คอลัมน์ที่ตกบรรทัดบนมือถือ ไม่ต้องเว้นห่างเท่ากับตอนวางเรียงกันบนจอคอม */
   [data-testid="stHorizontalBlock"] { gap: 0.85rem !important; }
   .rd-section { font-size: 16px; margin: 28px 0 12px; }
+  .rd-table { font-size: 12.5px; }
+  .rd-table th, .rd-table td { padding: 8px 10px; }
+  /* จอแคบ เอาคอลัมน์รองออกก่อน เหลือตัวที่ต้องใช้ตัดสินใจ */
+  .rd-table .hide-sm { display: none; }
   .rd-note { font-size: 13px; margin-bottom: 14px; }
   .rd-headline { font-size: 15.5px; margin-bottom: 20px; }
   div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
@@ -304,6 +349,8 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
     "radius_card": RADIUS_CARD,
     "radius_control": RADIUS_CONTROL,
     "shadow": SHADOW,
+    "up": DIRECTION["up"],
+    "down": DIRECTION["down"],
 }
 
 

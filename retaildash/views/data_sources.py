@@ -268,7 +268,8 @@ def _shop_identity() -> None:
                                 st.markdown(
                                     f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
                                     unsafe_allow_html=True)
-                                removed = st.form_submit_button("เอาออก")
+                                ui.spacer(6)
+                                removed = st.form_submit_button("เอาออกจากร้าน")
                             else:
                                 ui.caption("ยังไม่มีโลโก้")
                                 removed = False
@@ -289,7 +290,7 @@ def _shop_identity() -> None:
                                else "ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
 
                 ui.spacer(10)
-                _, save_col = st.columns([3, 1])
+                save_col, _ = st.columns([1, 3])   # อยู่ซ้าย ตรงแนวกับช่องกรอกด้านบน
                 with save_col:
                     saved = st.form_submit_button(
                         "บันทึก", type="primary", use_container_width=True,

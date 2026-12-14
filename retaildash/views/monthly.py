@@ -10,7 +10,9 @@ from ..config import CHANNEL_LABELS
 
 
 def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
-    ui.page_title("ยอดรายเดือน", "ย้อนหลัง 12 เดือน (ช่วงเวลาในเมนูข้างไม่มีผลกับหน้านี้)")
+    ui.page_title("ยอดรายเดือน",
+                  "12 เดือนเต็มที่ผ่านมา และเดือนนี้ที่ยังไม่จบ "
+                  "(ช่วงเวลาในเมนูข้างไม่มีผลกับหน้านี้)")
 
     if full.empty:
         st.warning("ไม่มีข้อมูลในระบบ")
@@ -33,20 +35,31 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
         ])
 
     ui.section("ยอดขายรายเดือน")
-    st.plotly_chart(charts.month_bars(monthly.tail(13)),
+    shown_months = monthly.tail(13)
+    st.plotly_chart(charts.month_bars(shown_months),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
-    ui.caption("ตัวเลขบนแท่ง = เพิ่มหรือลดจากเดือนก่อน · แท่งสีจาง = เดือนนี้ที่ยังไม่จบ")
+    ui.caption("ตัวเลขบนแท่ง = เพิ่มหรือลดจากเดือนก่อน · "
+               "แท่งสีจาง = เดือนที่ยังไม่ครบเดือน จึงเทียบตรง ๆ กับเดือนอื่นไม่ได้")
 
-    ui.section("ยอดขายแยกตามช่องทาง", "ย้อนหลัง 12 เดือน")
-    cutoff = full["order_date"].max() - pd.DateOffset(months=12)
-    year = full[full["order_date"] >= cutoff]
+    # ใช้เดือนชุดเดียวกับกราฟด้านบนเป๊ะ ๆ ยอดรวมของช่องทางจะได้เท่ากับผลรวมของแท่งข้างบน
+    ui.section("ยอดขายแยกตามช่องทาง", "เดือนชุดเดียวกับกราฟด้านบน ยอดรวมจึงตรงกัน")
+    keep = set(shown_months["month"])
+    year = full[full["order_date"].dt.to_period("M").isin(keep)]
     st.plotly_chart(charts.channel_bars(metrics.channel_split(year), CHANNEL_LABELS),
                     use_container_width=True, config=charts.PLOTLY_CONFIG)
 
     ui.section("ตารางยอดรายเดือน")
     table = monthly.copy()
-    table["เดือน"] = [fmt.thai_month(p) + (" (ยังไม่จบ)" if part else "")
-                      for p, part in zip(table["month"], table["partial"])]
+    def month_label(period, partial: bool, incomplete: bool) -> str:
+        if partial:
+            return fmt.thai_month(period) + " (ยังไม่จบ)"
+        if incomplete:
+            return fmt.thai_month(period) + " (ข้อมูลไม่ครบเดือน)"
+        return fmt.thai_month(period)
+
+    table["เดือน"] = [month_label(p, bool(part), bool(inc)) for p, part, inc
+                      in zip(table["month"], table["partial"],
+                             table.get("incomplete", table["partial"]))]
     table["ยอดขาย"] = table["revenue"].map(fmt.baht)
     table["เทียบเดือนก่อน"] = table["mom"].map(
         lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
@@ -56,17 +69,23 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
 
     # เจ้าของร้านเปิดดูตารางนี้บ่อย จึงกางไว้เลย แต่ตั้งต้นแค่ 6 เดือนล่าสุด
     # เพื่อไม่ให้หน้าจอมือถือยาวเกิน อยากดูเก่ากว่านั้นค่อยกดดูทั้งหมด
-    all_months = st.toggle("ดูทั้งหมด", value=False,
-                           help=f"ตอนนี้แสดง 6 เดือนล่าสุด จากทั้งหมด {len(shown)} เดือน")         if len(shown) > 6 else True
+    all_months = True
+    if len(shown) > 6:
+        all_months = st.toggle(
+            "ดูทั้งหมด", value=False,
+            help=f"ตอนนี้แสดง 6 เดือนล่าสุด จากทั้งหมด {len(shown)} เดือน")
     part = shown if all_months else shown.head(6)
-    st.dataframe(ui.style_numbers(part, direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
-                                  right_cols=["ยอดขาย"]),
-                 use_container_width=True, hide_index=True,
-                 height=35 * (len(part) + 1) + 3)
+    ui.table(part, right_cols=["ยอดขาย"],
+             direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
+             max_height=460 if len(part) > 10 else None)
+    st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
+                       shown.to_csv(index=False).encode("utf-8-sig"),
+                       file_name="ยอดรายเดือน.csv", mime="text/csv", key="dl_monthly")
     if mtd and mtd.get("is_partial"):
         days = mtd["days_elapsed"]
         ui.caption(f"เดือนที่ยังไม่จบเทียบเฉพาะช่วงวันเดียวกัน (วันที่ 1–{days} ของทั้งสองเดือน) "
-                   "เดือนที่จบแล้วเทียบทั้งเดือน")
+                   "เดือนที่จบแล้วเทียบทั้งเดือน · เดือนที่ข้อมูลไม่ครบเดือนไม่เอามาเทียบ "
+                   "เพราะจะขึ้นว่าโตพรวดทั้งที่ยอดเท่าเดิม")
     else:
         ui.caption("เทียบยอดทั้งเดือนกับเดือนก่อนและเดือนเดียวกันของปีก่อน")
 
