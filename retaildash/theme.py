@@ -153,6 +153,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
   display: inline-flex; align-items: center; gap: 3px; font-weight: 700;
   background: %(page)s; border-radius: 999px; padding: 3px 9px; white-space: nowrap;
 }
+/* ป้ายขึ้น/ลง พื้นสีอ่อน ๆ ให้เห็นทันทีว่าขึ้นหรือลง แต่ไม่จัดจ้านจนแย่งสายตา */
+.rd-kpi-delta b.is-up { background: #E8F3EC; }
+.rd-kpi-delta b.is-down { background: #FBECE8; }
 .rd-kpi-delta span { font-weight: 400; color: %(secondary)s; }
 
 /* ---------- แผ่นรองกราฟ ---------- */

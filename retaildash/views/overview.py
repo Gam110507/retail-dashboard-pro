@@ -69,13 +69,9 @@ def _today_cards(today: dict) -> None:
                    "ยอดวันต่อวันขึ้นลงแรงเป็นปกติ ดูแนวโน้มจากกราฟด้านล่างจะชัดกว่า")
         note = f"เทียบ {prev} ทั้งวัน"
     ui.kpi_row([
-        # ขึ้นลงรายวันใช้ลูกศรสีเทา สีแดงเก็บไว้ให้เรื่องที่ต้องลงมือทำ เช่น ของใกล้หมด
-        ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note,
-               quiet_delta=True),
-        ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note,
-               quiet_delta=True),
-        ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(today["basket"]), today["delta_basket"], note,
-               quiet_delta=True),
+        ui.Kpi("ยอดขาย", fmt.baht(today["revenue"]), today["delta_revenue"], note),
+        ui.Kpi("จำนวนบิล", fmt.num(today["orders"]), today["delta_orders"], note),
+        ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(today["basket"]), today["delta_basket"], note),
     ])
 
 

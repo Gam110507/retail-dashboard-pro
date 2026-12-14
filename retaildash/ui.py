@@ -76,7 +76,6 @@ class Kpi:
     good_when_up: bool = True
     tone: float | None = None   # ใส่ค่าบวก/ลบ เพื่อให้ตัวเลขใหญ่เป็นสีขึ้น/ลง
     text_value: bool = False    # ค่าเป็นข้อความ (เช่น ชื่อสินค้า) ใช้ขนาดเล็กลง
-    quiet_delta: bool = False   # ลูกศรสีเทา: ใช้กับยอดรายวันที่ขึ้นลงเป็นปกติ สีแดงเก็บไว้ให้เรื่องที่ต้องลงมือทำ
 
 
 def _kpi_html(card: Kpi) -> str:
@@ -89,10 +88,11 @@ def _kpi_html(card: Kpi) -> str:
     if card.delta is not None:
         up = card.delta >= 0
         good = up if card.good_when_up else not up
-        color = INK["secondary"] if card.quiet_delta else (
-            DIRECTION["up"] if good else DIRECTION["down"])
+        # ขึ้นเขียว ลงแดง ทุกการ์ด — เห็นปุ๊บรู้ปั๊บว่าดีขึ้นหรือแย่ลง
+        color = DIRECTION["up"] if good else DIRECTION["down"]
+        klass_d = "is-up" if good else "is-down"
         arrow = "↑" if up else "↓"
-        body += (f'<div class="rd-kpi-delta"><b style="color:{color}">{arrow} '
+        body += (f'<div class="rd-kpi-delta"><b class="{klass_d}" style="color:{color}">{arrow} '
                  f'{fmt.pct(abs(card.delta))}</b>'
                  + (f'<span>{html.escape(card.note)}</span>' if card.note else "") + "</div>")
     elif card.note:

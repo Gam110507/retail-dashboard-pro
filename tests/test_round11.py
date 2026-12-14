@@ -73,3 +73,15 @@ def test_table_marks_columns_hidden_on_phone() -> None:
     html_out = captured[0]
     assert html_out.count("hide-sm") == 2        # หัวตารางและเซลล์ของคอลัมน์นั้น
     assert 'class="num">3 ชิ้น' in html_out      # ตัวเลขชิดขวาจริง
+
+
+def test_kpi_delta_badge_is_colored_up_and_down() -> None:
+    """ขึ้นเขียว ลงแดง ทุกการ์ด — เจ้าของร้านดูปุ๊บรู้ปั๊บว่าดีขึ้นหรือแย่ลง"""
+    from retaildash import ui
+    from retaildash.theme import DIRECTION
+
+    up = ui._kpi_html(ui.Kpi("ยอดขาย", "฿100", 0.12, "เทียบเมื่อวาน"))
+    down = ui._kpi_html(ui.Kpi("ยอดขาย", "฿100", -0.12, "เทียบเมื่อวาน"))
+
+    assert 'class="is-up"' in up and DIRECTION["up"] in up and "↑" in up
+    assert 'class="is-down"' in down and DIRECTION["down"] in down and "↓" in down
