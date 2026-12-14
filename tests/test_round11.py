@@ -85,3 +85,22 @@ def test_kpi_delta_badge_is_colored_up_and_down() -> None:
 
     assert 'class="is-up"' in up and DIRECTION["up"] in up and "↑" in up
     assert 'class="is-down"' in down and DIRECTION["down"] in down and "↓" in down
+
+
+def test_table_narrow_rank_column() -> None:
+    """คอลัมน์อันดับบีบให้แคบ ชื่อสินค้ากับยอดขายจะได้เข้าจอมือถือ"""
+    import streamlit as st
+
+    captured: list[str] = []
+    original = st.markdown
+    st.markdown = lambda body, **kw: captured.append(body)   # type: ignore[assignment]
+    try:
+        from retaildash import ui
+        ui.table(pd.DataFrame({"อันดับ": [1], "สินค้า": ["สบู่"], "ยอดขาย": ["฿100"]}),
+                 right_cols=["อันดับ", "ยอดขาย"], narrow_cols=["อันดับ"])
+    finally:
+        st.markdown = original    # type: ignore[assignment]
+
+    html_out = captured[0]
+    assert html_out.count("tight") == 2          # หัวตารางและเซลล์ของคอลัมน์อันดับ
+    assert "tight" not in html_out.split("สินค้า")[1].split("</th>")[0]

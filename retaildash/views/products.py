@@ -92,7 +92,8 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
             "ยอดขาย": core["revenue"].map(fmt.baht),
             "ส่วนแบ่ง": core["share"].map(lambda v: fmt.pct(v)),
         })
-        ui.table(core_table, right_cols=["อันดับ", "ยอดขาย", "ส่วนแบ่ง"], max_height=420)
+        ui.table(core_table, right_cols=["อันดับ", "ยอดขาย", "ส่วนแบ่ง"],
+                 narrow_cols=["อันดับ"], max_height=420)
         st.plotly_chart(charts.pareto_line(all_products, n80=n80), use_container_width=True,
                         config=charts.PLOTLY_CONFIG)
         ui.caption("เส้นบอกว่าสินค้ากี่รายการแรกรวมกันได้กี่เปอร์เซ็นต์ของยอดขาย")
@@ -124,7 +125,8 @@ def render(df: pd.DataFrame, period_label: str, stock: pd.DataFrame | None = Non
         table["ส่วนแบ่ง"] = table["share"].map(lambda v: fmt.pct(v))
         shown = table[["อันดับ", "สินค้า", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"]]
         ui.table(shown, right_cols=["อันดับ", "ยอดขาย", "จำนวนชิ้น", "บิล", "ส่วนแบ่ง"],
-                 max_height=460, hide_on_phone=["บิล", "จำนวนชิ้น"])
+                 narrow_cols=["อันดับ"],
+                 max_height=460, hide_on_phone=["บิล", "จำนวนชิ้น", "ส่วนแบ่ง"])
         st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
                            all_products.to_csv(index=False).encode("utf-8-sig"),
                            file_name="สินค้าขายดี.csv", mime="text/csv")

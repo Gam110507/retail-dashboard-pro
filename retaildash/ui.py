@@ -145,7 +145,8 @@ def style_numbers(frame, direction_cols: list[str] | None = None,
 
 def table(frame, right_cols: list[str] | None = None,
           direction_cols: list[str] | None = None, max_height: int | None = None,
-          hide_on_phone: list[str] | None = None) -> None:
+          hide_on_phone: list[str] | None = None,
+          narrow_cols: list[str] | None = None) -> None:
     """ตารางอ่านง่ายแบบ HTML — ตัวเลขชิดขวาจริง ๆ และเลื่อนในกรอบตัวเองบนมือถือ
 
     ตารางสำเร็จรูปของ Streamlit วาดด้วย canvas จึงสั่งชิดขวาไม่ได้ และมีแถบเครื่องมือ
@@ -155,12 +156,16 @@ def table(frame, right_cols: list[str] | None = None,
     # บนมือถือจอแคบ คอลัมน์รองซ่อนไว้ก่อน เหลือเฉพาะตัวที่ต้องตัดสินใจ
     hidden = set(c for c in (hide_on_phone or []) if c in frame.columns)
     direction = set(c for c in (direction_cols or []) if c in frame.columns)
+    # คอลัมน์ที่มีแค่เลขหนึ่งถึงสองหลัก (เช่น อันดับ) บีบให้แคบ คอลัมน์สำคัญจะได้เข้าจอมือถือ
+    narrow = set(c for c in (narrow_cols or []) if c in frame.columns)
     cols = list(frame.columns)
 
     def klass_of(c) -> str:
         parts = ["num"] if (c in right or c in direction) else []
         if c in hidden:
             parts.append("hide-sm")
+        if c in narrow:
+            parts.append("tight")
         return " ".join(parts)
 
     head = "".join(f'<th class="{klass_of(c)}">{html.escape(str(c))}</th>' for c in cols)

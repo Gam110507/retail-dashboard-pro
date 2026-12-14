@@ -245,6 +245,11 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-table td.down { color: %(down)s; font-weight: 600; }
 /* คอลัมน์ชื่อสินค้ายาว ๆ ให้ตัดบรรทัดได้ ไม่ดันตารางจนล้นจอ */
 .rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 120px; }
+/* คอลัมน์อันดับมีแค่เลขหนึ่งถึงสองหลัก บีบให้แคบ ชื่อสินค้ากับยอดขายจะได้เข้าจอมือถือ */
+.rd-table td.tight, .rd-table th.tight,
+.rd-table td.tight:first-child, .rd-table th.tight:first-child {
+  min-width: 0; width: 44px; white-space: nowrap; padding-left: 10px; padding-right: 10px;
+}
 
 /* ---------- ส่วนขยาย ---------- */
 /* เป็นการ์ดเหมือนส่วนอื่นของหน้า พับอยู่ก็เป็นแถบเดียวเตี้ย ๆ กางแล้วเนื้อหาอยู่ในกรอบเดียวกัน */
