@@ -236,65 +236,62 @@ def _drive_status() -> None:
 
 
 def _shop_identity() -> None:
-    """โลโก้และชื่อร้านอยู่ในกล่องพับเดียวกัน วางคอลัมน์ให้ตรงกับช่องอัปโหลดด้านบน
+    """โลโก้และชื่อร้านอยู่ในกล่องเดียวกัน เรียงบนลงล่าง ปุ่มบันทึกอยู่ใต้ช่องกรอก
 
-    ปุ่มบันทึกอยู่แถวล่างสุดของทั้งสองคอลัมน์ จะได้เห็นชัดว่าบันทึกทั้งโลโก้และชื่อ
+    เรียงเป็นแถวบนลงล่างแทนสองคอลัมน์ ความสูงสองฝั่งจึงไม่ลักลั่น และกล่องมีกรอบ
+    ของตัวเอง จะได้เห็นว่าเนื้อหาทั้งหมดอยู่ในหัวข้อเดียวกัน
     """
     with st.expander("โลโก้และชื่อร้าน"):
-        with st.container(key="rd_shop_box"):
+        with st.container(key="rd_shop_box", border=True):
             locked_name = SETTINGS.shop_name_from_secrets
             locked_logo = bool(SETTINGS.shop_logo_url)
             has_logo = branding.has_own_logo()
 
             with st.form("shop_identity_form", border=False):
-                logo_col, name_col = st.columns(2, gap="large")
+                st.markdown("**ชื่อร้าน**")
+                name = st.text_input("ชื่อร้าน", value=ui.shop_name(),
+                                     disabled=locked_name, label_visibility="collapsed")
+                ui.caption("ชื่อร้านนี้ตั้งไว้ตอนติดตั้ง จึงแก้ที่นี่ไม่ได้" if locked_name
+                           else "ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
 
-                with logo_col:
-                    st.markdown("**โลโก้ร้าน**")
-                    current = ui.shop_logo_src()
-                    if locked_logo:
-                        logo, removed = None, False
-                        if current:
+                ui.spacer(18)
+                st.markdown("**โลโก้ร้าน**")
+                current = ui.shop_logo_src()
+                if locked_logo:
+                    logo, removed = None, False
+                    if current:
+                        st.markdown(
+                            f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
+                            unsafe_allow_html=True)
+                    ui.caption("โลโก้ตอนนี้มาจากลิงก์ที่ตั้งไว้ตอนติดตั้ง "
+                               "ถ้าอยากเปลี่ยนเป็นไฟล์ ให้เอาลิงก์นั้นออกก่อน")
+                else:
+                    # รูปตัวอย่างชิดกับช่องเลือกไฟล์ ให้อ่านเป็นก้อนเดียวกัน
+                    # ยังไม่มีโลโก้ก็ไม่ต้องเว้นช่องรูปไว้ ช่องเลือกไฟล์จะได้เริ่มตรงขอบ
+                    if current:
+                        pic, picker, _rest = st.columns([1, 5, 3], gap="small")
+                        with pic:
                             st.markdown(
                                 f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
                                 unsafe_allow_html=True)
-                        ui.caption("โลโก้ตอนนี้มาจากลิงก์ที่ตั้งไว้ตอนติดตั้ง "
-                                   "ถ้าอยากเปลี่ยนเป็นไฟล์ ให้เอาลิงก์นั้นออกก่อน")
                     else:
-                        # รูปตัวอย่างอยู่ข้างช่องเลือกไฟล์ ไม่ซ้อนลงมาให้คอลัมน์ยาว
-                        pic, picker = st.columns([1, 2], gap="small")
-                        with pic:
-                            if current:
-                                st.markdown(
-                                    f'<img class="rd-logo" src="{current}" alt="โลโก้ร้านตอนนี้">',
-                                    unsafe_allow_html=True)
-                                ui.spacer(6)
-                                removed = st.form_submit_button("เอาออกจากร้าน")
-                            else:
-                                ui.caption("ยังไม่มีโลโก้")
-                                removed = False
-                        with picker:
-                            with st.container(key="rd_logo_upload"):
-                                logo = st.file_uploader(
-                                    "เลือกรูปใหม่", type=["png", "jpg", "jpeg", "webp"],
-                                    accept_multiple_files=False, key="logo_upload",
-                                    label_visibility="collapsed")
-                        ui.caption("ไม่ใส่โลโก้ก็ได้ เมนูข้างจะใช้ชื่อร้านแทน")
-                        ui.spacer(14)   # บนมือถือคอลัมน์นี้ตกลงมาชนหัวข้อชื่อร้าน
+                        picker, _rest = st.columns([6, 3], gap="small")
+                    with picker:
+                        with st.container(key="rd_logo_upload"):
+                            logo = st.file_uploader(
+                                "เลือกรูปใหม่", type=["png", "jpg", "jpeg", "webp"],
+                                accept_multiple_files=False, key="logo_upload",
+                                label_visibility="collapsed")
+                    removed = False
+                    if current and has_logo:
+                        rm_col, _ = st.columns([1, 4])
+                        with rm_col:
+                            removed = st.form_submit_button("เอาโลโก้ออก")
+                    ui.caption("ไม่ใส่โลโก้ก็ได้ เมนูข้างจะใช้ชื่อร้านแทน")
 
-                with name_col:
-                    st.markdown("**ชื่อร้าน**")
-                    name = st.text_input("ชื่อร้าน", value=ui.shop_name(),
-                                         disabled=locked_name, label_visibility="collapsed")
-                    ui.caption("ชื่อร้านนี้ตั้งไว้ตอนติดตั้ง จึงแก้ที่นี่ไม่ได้" if locked_name
-                               else "ชื่อนี้จะขึ้นที่เมนูข้างและบนแท็บเบราว์เซอร์")
-
-                ui.spacer(10)
-                save_col, _ = st.columns([1, 3])   # อยู่ซ้าย ตรงแนวกับช่องกรอกด้านบน
-                with save_col:
-                    saved = st.form_submit_button(
-                        "บันทึก", type="primary", use_container_width=True,
-                        disabled=locked_name and locked_logo)
+                ui.spacer(16)
+                saved = st.form_submit_button(
+                    "บันทึก", type="primary", disabled=locked_name and locked_logo)
 
             if not locked_logo and has_logo and removed:
                 branding.clear_logo()
