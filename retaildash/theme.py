@@ -52,9 +52,11 @@ CHANNEL_COLORS = {
     "excel": NEUTRALS[1],
 }
 
-RADIUS_CARD = "14px"
-RADIUS_CONTROL = "10px"
-SHADOW = "none"
+RADIUS_CARD = "18px"
+RADIUS_CONTROL = "12px"
+#: เงานุ่มสองชั้น: เส้นขอบฟุ้ง ๆ หนึ่งชั้น แล้วเงาตกกระทบอีกชั้น ใช้กับทุกกล่องในแอป
+SHADOW = "0 1px 2px rgba(23,25,35,.05), 0 8px 20px -12px rgba(23,25,35,.18)"
+SHADOW_HOVER = "0 2px 4px rgba(23,25,35,.06), 0 14px 26px -14px rgba(23,25,35,.26)"
 
 FONT_STACK = '"Prompt", "Noto Sans Thai", -apple-system, "Segoe UI", Roboto, sans-serif'
 
@@ -97,13 +99,14 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 }
 
 /* ---------- หัวเรื่อง ---------- */
-.rd-title { font-size: 28px; font-weight: 700; color: %(primary)s; margin: 0 0 4px; letter-spacing: -.015em; }
-.rd-sub { font-size: 14px; color: %(secondary)s; margin: 0 0 10px; }
+.rd-title { font-size: 30px; font-weight: 800; color: %(primary)s; margin: 0 0 6px; letter-spacing: -.02em; }
+.rd-sub { font-size: 14px; color: %(secondary)s; margin: 0 0 12px; }
 /* ข้อสรุปของหน้า หนึ่งประโยค อยู่ใต้ชื่อหน้า แทนกล่องสรุปท้ายหน้า */
 .rd-headline { font-size: 17px; font-weight: 500; color: %(primary)s; line-height: 1.55;
   margin: 0 0 26px; max-width: 720px; }
 .rd-headline b { color: %(accent)s; font-weight: 600; }
-.rd-section { font-size: 17px; font-weight: 600; color: %(primary)s; margin: 40px 0 16px; }
+.rd-section { font-size: 18px; font-weight: 700; color: %(primary)s; margin: 42px 0 16px;
+  letter-spacing: -.01em; }
 .rd-section + .rd-section-note { margin-top: -10px; }
 .rd-section-note, .rd-caption { font-size: 12.5px; color: %(secondary)s; margin: 0 0 16px; }
 .rd-caption { margin: -6px 0 0; }
@@ -114,8 +117,8 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
   align-items: stretch;      /* การ์ดในแถวเดียวกันสูงเท่ากันเสมอ */
 }
 .rd-kpi {
-  background: %(surface)s; border: 1px solid %(border)s; border-radius: 18px;
-  box-shadow: 0 1px 2px rgba(23,25,35,.05), 0 8px 20px -12px rgba(23,25,35,.18);
+  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
+  box-shadow: %(shadow)s;
   padding: 20px 22px 18px; min-width: 0;
   display: flex; flex-direction: column;   /* ลูกศร/คำกำกับไปอยู่ล่างสุดเสมอ */
   transition: box-shadow .18s ease, transform .18s ease;
@@ -124,7 +127,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 @media (hover: hover) {
   .rd-kpi:hover {
     transform: translateY(-2px);
-    box-shadow: 0 2px 4px rgba(23,25,35,.06), 0 14px 26px -14px rgba(23,25,35,.26);
+    box-shadow: %(shadow_hover)s;
   }
 }
 /* ไม่มีการ์ดสีพิเศษ — ความสำคัญบอกด้วยลำดับและขนาด ไม่ใช่พื้นสี */
@@ -152,6 +155,16 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 }
 .rd-kpi-delta span { font-weight: 400; color: %(secondary)s; }
 
+/* ---------- แผ่นรองกราฟ ---------- */
+/* กราฟอยู่บนแผ่นสีขาวมุมโค้งเหมือนการ์ด ทั้งหน้าจึงเป็นภาษาเดียวกัน */
+[data-testid="stPlotlyChart"], .stPlotlyChart {
+  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
+  box-shadow: %(shadow)s; padding: 10px 12px;
+}
+/* กราฟสูงเท่าที่ Plotly กำหนด ถ้าแผ่นรองตัดขอบ ป้ายแกนล่างจะหาย */
+[data-testid="stPlotlyChart"] > div { width: 100%% !important; }
+[data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar { display: none !important; }
+
 /* ---------- กล่องเนื้อหา ---------- */
 /* กราฟไม่มีกรอบ วางบนพื้นหน้าโดยตรง การ์ดมีเฉพาะแถวตัวเลขบนสุดเท่านั้น */
 div[data-testid="stVerticalBlockBorderWrapper"] {
@@ -170,7 +183,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-rank {
   display: flex; align-items: center; gap: 14px; padding: 13px 16px;
   background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
-  margin-bottom: 8px;
+  margin-bottom: 10px; box-shadow: %(shadow)s;
 }
 .rd-rank-no {
   flex: none; width: 26px; height: 26px; border-radius: 50%%; background: %(accent_soft)s;
@@ -192,6 +205,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 /* ---------- ตาราง ---------- */
 [data-testid="stDataFrame"] {
   border: 1px solid %(border)s; border-radius: %(radius_card)s; overflow: hidden;
+  box-shadow: %(shadow)s;
 }
 [data-testid="stDataFrame"] * { font-family: %(font)s !important; }
 [data-testid="stDataFrame"] { max-width: 100%% !important; }
@@ -203,11 +217,11 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 /* ตัวเลขต้องชิดขวาและหลักตรงกัน ตารางสำเร็จรูปวาดด้วย canvas จึงสั่งไม่ได้ */
 .rd-table-wrap {
   overflow: auto; border: 1px solid %(border)s; border-radius: %(radius_card)s;
-  background: %(surface)s; margin-bottom: 10px;
+  background: %(surface)s; margin-bottom: 12px; box-shadow: %(shadow)s;
 }
 .rd-table { width: 100%%; border-collapse: collapse; font-size: 14px; }
 .rd-table th {
-  position: sticky; top: 0; z-index: 1; background: %(surface)s;
+  position: sticky; top: 0; z-index: 1; background: %(page)s;
   text-align: left; font-weight: 600; font-size: 12.5px; color: %(secondary)s;
   padding: 10px 14px; border-bottom: 1px solid %(border)s; white-space: nowrap;
 }
@@ -224,35 +238,49 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 120px; }
 
 /* ---------- ส่วนขยาย ---------- */
-/* ไม่มีกรอบ เหลือเส้นคั่นบาง ๆ กับลูกศร — กล่องสี่เหลี่ยมซ้อนกันหลายใบคือสิ่งที่ทำให้ดูเป็นเทมเพลต */
+/* เป็นการ์ดเหมือนส่วนอื่นของหน้า พับอยู่ก็เป็นแถบเดียวเตี้ย ๆ กางแล้วเนื้อหาอยู่ในกรอบเดียวกัน */
 [data-testid="stExpander"] {
-  border: none !important; border-top: 1px solid %(border)s !important;
-  border-radius: 0 !important; background: transparent !important; margin-top: 0;
+  border: 1px solid %(border)s !important; border-radius: %(radius_card)s !important;
+  background: %(surface)s !important; box-shadow: %(shadow)s; margin: 10px 0 16px;
+  overflow: hidden;
 }
 [data-testid="stExpander"] details { border: none !important; background: transparent !important; }
 [data-testid="stExpander"] summary {
-  font-size: 14px; font-weight: 500; color: %(secondary)s; padding: 12px 0 !important;
+  font-size: 14px; font-weight: 600; color: %(primary)s; padding: 14px 18px !important;
 }
-[data-testid="stExpander"] summary:hover { color: %(accent)s; }
-/* เนื้อในกล่องพับ — ต้องมีระยะหายใจใต้เส้นหัวข้อ ไม่ใช่ชิดขอบบน */
+[data-testid="stExpander"] summary:hover { color: %(accent)s; background: %(page)s; }
+/* เนื้อในกล่องพับอยู่ในกรอบเดียวกับหัวข้อ มีเส้นคั่นบาง ๆ ใต้หัวข้อ */
 [data-testid="stExpander"] [data-testid="stExpanderDetails"] {
-  padding: 16px 0 18px 16px !important;
-  border-left: 2px solid %(border)s !important;   /* กางอยู่ = มีเส้นบอกขอบเขตเนื้อหา */
+  padding: 16px 18px 20px !important;
+  border-top: 1px solid %(border)s !important;
 }
 
 /* ---------- ปุ่มและอินพุต ---------- */
-.stButton > button {
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
   border-radius: %(radius_control)s; font-weight: 600; font-size: 14px; padding: 10px 20px;
-  border: 1px solid %(border)s; box-shadow: none; transition: filter .15s ease;
+  border: 1px solid %(border)s; background: %(surface)s;
+  box-shadow: 0 1px 2px rgba(23,25,35,.05);
+  transition: filter .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.stButton > button[kind="primary"] { background: %(accent)s; border-color: %(accent)s; color: #fff; }
-.stButton > button[kind="primary"]:hover { filter: brightness(.93); background: %(accent)s; color: #fff; }
+.stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover {
+  box-shadow: 0 2px 6px rgba(23,25,35,.10); transform: translateY(-1px);
+}
+.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
+  background: %(accent)s; border-color: %(accent)s; color: #fff;
+}
+.stButton > button[kind="primary"]:hover,
+.stFormSubmitButton > button[kind="primary"]:hover {
+  filter: brightness(.95); background: %(accent)s; color: #fff;
+}
 .stButton > button[kind="secondary"]:hover { border-color: %(accent)s; color: %(accent)s; }
-.stDownloadButton > button { border-radius: %(radius_control)s; font-size: 13.5px; }
+.stDownloadButton > button { font-size: 13.5px; }
 
 div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
   border-radius: %(radius_control)s !important; border-color: %(border)s !important;
-  background: %(surface)s !important;
+  background: %(surface)s !important; transition: box-shadow .15s ease, border-color .15s ease;
+}
+div[data-baseweb="select"] > div:focus-within, div[data-baseweb="input"] > div:focus-within {
+  border-color: %(accent)s !important; box-shadow: 0 0 0 3px %(accent_soft)s !important;
 }
 /* ป้ายช่องทางในเมนูข้าง — พื้นอ่อนตัวหนังสือเขียว พื้นเขียวเข้ม 3 แถวดูหนักเกินไป */
 [data-testid="stMultiSelectTagsContainer"] span,
@@ -314,7 +342,7 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 .stForm { max-width: 380px; margin: 0 auto; border: none !important; padding: 0 !important; }
 
 /* ---------- เมนูข้าง ---------- */
-section[data-testid="stSidebar"] { background: %(page)s; border-right: 1px solid %(border)s; }
+section[data-testid="stSidebar"] { background: %(surface)s; border-right: 1px solid %(border)s; }
 section[data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }
 .rd-logo { max-width: 120px; max-height: 52px; margin-bottom: 10px; display: block; }
 .rd-brand { font-size: 17px; font-weight: 700; color: %(primary)s; line-height: 1.3; }
@@ -330,7 +358,7 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"] {
 }
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div { width: 100%%; }
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child { display: none; }
-section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: #ECEEF6; }
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover { background: %(page)s; }
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"] p {
   font-size: 14.5px !important; color: %(primary)s !important; font-weight: 500;
 }
@@ -384,6 +412,7 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
     "radius_card": RADIUS_CARD,
     "radius_control": RADIUS_CONTROL,
     "shadow": SHADOW,
+    "shadow_hover": SHADOW_HOVER,
     "up": DIRECTION["up"],
     "down": DIRECTION["down"],
 }
@@ -393,7 +422,8 @@ def plotly_layout(height: int = 300, legend: bool = False, **kwargs) -> dict:
     """เลย์เอาต์กลางของกราฟทุกใบ — พื้นโปร่ง เส้นกริดบาง แกนเป็นสีรอง"""
     layout = dict(
         height=height,
-        margin=dict(l=8, r=8, t=12, b=8),
+        # เผื่อที่ให้ป้ายแกนล่าง เพราะกราฟอยู่บนแผ่นรองที่มีขอบ
+        margin=dict(l=8, r=8, t=12, b=26),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=FONT_STACK, size=13, color=INK["secondary"]),

@@ -107,7 +107,7 @@ def channel_bars(split: pd.DataFrame, labels: dict[str, str]) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=58 * max(len(split), 2) + 40)
-    fig.update_xaxes(visible=False, range=[0, split["revenue"].max() * 1.26 if len(split) else 1])
+    fig.update_xaxes(visible=False, range=[0, split["revenue"].max() * 1.55 if len(split) else 1])
     return fig
 
 
@@ -223,7 +223,7 @@ def top_product_bars(top: pd.DataFrame) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=46 * max(len(top), 3) + 40)
-    fig.update_xaxes(visible=False, range=[0, top["revenue"].max() * 1.26 if len(top) else 1])
+    fig.update_xaxes(visible=False, range=[0, top["revenue"].max() * 1.55 if len(top) else 1])
     return fig
 
 
@@ -266,7 +266,7 @@ def category_bars(mix: pd.DataFrame) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=38 * max(len(d), 3) + 40)
-    fig.update_xaxes(visible=False, range=[0, d["revenue"].max() * 1.26 if len(d) else 1])
+    fig.update_xaxes(visible=False, range=[0, d["revenue"].max() * 1.55 if len(d) else 1])
     return fig
 
 
