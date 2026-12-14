@@ -271,11 +271,13 @@ def _shop_identity() -> None:
                     # รูป · ช่องเลือกไฟล์ · ปุ่มเอาออก อยู่แถวเดียวกัน อ่านเป็นชุดเดียว
                     # บนมือถือ Streamlit จะวางซ้อนลงมาให้เอง
                     removed = False
+                    # สัดส่วนคอลัมน์ให้รูปแคบ ช่องเลือกไฟล์พอดีเนื้อหา แล้วปุ่มตามมาติด ๆ
                     if current:
-                        pic, picker, rm_col = st.columns([1, 5, 2], gap="small")
+                        pic, picker, rm_col, _rest = st.columns([1, 6, 2, 4], gap="small")
                     else:
                         # ยังไม่มีโลโก้ก็ไม่เว้นช่องรูปไว้ ช่องเลือกไฟล์เริ่มตรงขอบเลย
-                        pic, picker, rm_col = None, *st.columns([6, 2], gap="small")
+                        pic = None
+                        picker, rm_col, _rest = st.columns([6, 2, 4], gap="small")
                     if pic is not None:
                         with pic:
                             st.markdown(

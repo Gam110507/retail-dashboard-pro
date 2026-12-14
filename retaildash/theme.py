@@ -271,9 +271,14 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 
 /* กล่องโลโก้และชื่อร้าน — เป็นเนื้อของกล่องพับตรง ๆ ขอบซ้ายตรงกับช่องอัปโหลดด้านบน */
 .st-key-rd_logo_upload [data-testid="stFileUploader"] section { padding: 10px 14px; }
+/* รูปโลโก้ชิดกับช่องเลือกไฟล์ ไม่ต้องเว้นคอลัมน์กว้าง ๆ คั่นไว้ */
+.st-key-rd_shop_box .rd-logo { margin: 0; }
 /* กฎ .stForm ด้านบนตั้งไว้สำหรับหน้าใส่รหัสผ่าน ฟอร์มในกล่องนี้ต้องเต็มความกว้าง */
 .st-key-rd_shop_box .stForm { max-width: none !important; margin: 0 !important; }
-/* กล่องโลโก้และชื่อร้านมีกรอบของตัวเอง เต็มความกว้างเท่ากล่องอื่นในหน้า */
+/* กล่องโลโก้และชื่อร้านมีกรอบของตัวเอง เต็มความกว้างเท่ากล่องอื่นในหน้า
+   แต่ช่องกรอกข้างในกว้างพอดีกับเนื้อหา ชื่อร้านสั้น ๆ ไม่ต้องมีช่องยาวจนสุดขอบ */
+.st-key-rd_shop_box [data-testid="stTextInput"] { max-width: 440px; }
+.st-key-rd_logo_upload { max-width: 440px; }
 
 /* ---------- หน้าใส่รหัสผ่าน ---------- */
 .rd-login { max-width: 380px; margin: 8vh auto 18px; text-align: center; }
