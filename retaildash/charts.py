@@ -44,7 +44,7 @@ def _short(labels) -> list[str]:
 def _h_bar_layout(fig: go.Figure, height: int) -> None:
     """เลย์เอาต์ร่วมของกราฟแท่งแนวนอน — ขอบซ้ายคงที่ ป้ายท้ายแท่งไม่โดนตัด"""
     fig.update_layout(**plotly_layout(height=height))
-    fig.update_layout(margin=dict(l=LABEL_COL_PX, r=16, t=12, b=8))
+    fig.update_layout(margin=dict(l=LABEL_COL_PX, r=16, t=14, b=14))
     fig.update_yaxes(automargin=False, autorange="reversed",
                      tickfont=dict(color=INK["primary"], size=12))
     fig.update_traces(cliponaxis=False)

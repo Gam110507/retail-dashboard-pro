@@ -160,9 +160,11 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 
 /* ---------- แผ่นรองกราฟ ---------- */
 /* กราฟอยู่บนแผ่นสีขาวมุมโค้งเหมือนการ์ด ทั้งหน้าจึงเป็นภาษาเดียวกัน */
+/* ความสูงของแผ่นรองถูกกำหนดมาเท่ากราฟพอดี ถ้าใส่ขอบหรือ padding กราฟจะล้นจนมีแถบเลื่อน
+   จึงวาดขอบด้วยเงาด้านใน (inset) ซึ่งไม่กินพื้นที่ และเผื่อระยะขอบในตัวกราฟเองแทน */
 [data-testid="stPlotlyChart"], .stPlotlyChart {
-  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
-  box-shadow: %(shadow)s; padding: 10px 12px;
+  background: %(surface)s; border: 0; border-radius: %(radius_card)s;
+  box-shadow: %(shadow)s, inset 0 0 0 1px %(border)s; padding: 0; overflow: hidden;
 }
 /* กราฟสูงเท่าที่ Plotly กำหนด ถ้าแผ่นรองตัดขอบ ป้ายแกนล่างจะหาย */
 [data-testid="stPlotlyChart"] > div { width: 100%% !important; }
@@ -268,14 +270,14 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover {
   box-shadow: 0 2px 6px rgba(23,25,35,.10); transform: translateY(-1px);
 }
-.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
+.stButton > button[kind^="primary"], .stFormSubmitButton > button[kind^="primary"] {
   background: %(accent)s; border-color: %(accent)s; color: #fff;
 }
-.stButton > button[kind="primary"]:hover,
-.stFormSubmitButton > button[kind="primary"]:hover {
+.stButton > button[kind^="primary"]:hover,
+.stFormSubmitButton > button[kind^="primary"]:hover {
   filter: brightness(.95); background: %(accent)s; color: #fff;
 }
-.stButton > button[kind="secondary"]:hover { border-color: %(accent)s; color: %(accent)s; }
+.stButton > button[kind^="secondary"]:hover { border-color: %(accent)s; color: %(accent)s; }
 .stDownloadButton > button { font-size: 13.5px; }
 
 div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
@@ -336,7 +338,7 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 /* กล่องโลโก้และชื่อร้านมีกรอบของตัวเอง เต็มความกว้างเท่ากล่องอื่นในหน้า
    แต่ช่องกรอกข้างในกว้างพอดีกับเนื้อหา ชื่อร้านสั้น ๆ ไม่ต้องมีช่องยาวจนสุดขอบ */
 .st-key-rd_shop_box [data-testid="stTextInput"] { max-width: 440px; }
-.st-key-rd_logo_upload { max-width: 440px; }
+.st-key-rd_logo_upload { max-width: 100%%; }
 
 /* ---------- หน้าใส่รหัสผ่าน ---------- */
 .rd-login { max-width: 380px; margin: 8vh auto 18px; text-align: center; }
@@ -425,8 +427,9 @@ def plotly_layout(height: int = 300, legend: bool = False, **kwargs) -> dict:
     """เลย์เอาต์กลางของกราฟทุกใบ — พื้นโปร่ง เส้นกริดบาง แกนเป็นสีรอง"""
     layout = dict(
         height=height,
-        # เผื่อที่ให้ป้ายแกนล่าง เพราะกราฟอยู่บนแผ่นรองที่มีขอบ
-        margin=dict(l=8, r=8, t=12, b=26),
+        # เผื่อระยะขอบในตัวกราฟเอง แผ่นรองจะได้ไม่ต้องมี padding
+        # (ถ้าแผ่นรองมี padding ความสูงจะเกินกราฟ แล้วเกิดแถบเลื่อนในการ์ด)
+        margin=dict(l=14, r=14, t=16, b=30),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=FONT_STACK, size=13, color=INK["secondary"]),
