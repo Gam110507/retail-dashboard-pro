@@ -67,17 +67,12 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
         lambda v: fmt.pct(v, sign=True) if pd.notna(v) else "—")
     shown = table[["เดือน", "ยอดขาย", "เทียบเดือนก่อน", "เทียบปีก่อน"]][::-1]
 
-    # เจ้าของร้านเปิดดูตารางนี้บ่อย จึงกางไว้เลย แต่ตั้งต้นแค่ 6 เดือนล่าสุด
-    # เพื่อไม่ให้หน้าจอมือถือยาวเกิน อยากดูเก่ากว่านั้นค่อยกดดูทั้งหมด
-    all_months = True
-    if len(shown) > 6:
-        all_months = st.toggle(
-            "ดูทั้งหมด", value=False,
-            help=f"ตอนนี้แสดง 6 เดือนล่าสุด จากทั้งหมด {len(shown)} เดือน")
-    part = shown if all_months else shown.head(6)
+    # เจ้าของร้านเปิดดูตารางนี้บ่อย จึงกางทุกเดือนไว้เลย ไม่ต้องกดอะไรก่อน
+    part = shown
+    # ไม่จำกัดความสูง จะได้เห็นทุกเดือนรวดเดียว ไม่ต้องเลื่อนในตาราง
     ui.table(part, right_cols=["ยอดขาย"],
              direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
-             max_height=460 if len(part) > 10 else None)
+             hide_on_phone=["เทียบปีก่อน"])   # จอแคบเอาคอลัมน์รองออก ตารางจะได้ไม่ล้นขอบ
     st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
                        shown.to_csv(index=False).encode("utf-8-sig"),
                        file_name="ยอดรายเดือน.csv", mime="text/csv", key="dl_monthly")

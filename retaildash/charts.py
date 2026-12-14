@@ -22,8 +22,8 @@ __all__ = ["PLOTLY_CONFIG", "revenue_line", "channel_bars", "month_bars", "weekd
 _HOVER_BAHT = "%{customdata}<extra></extra>"
 
 #: กราฟแท่งแนวนอนทุกใบใช้คอลัมน์ชื่อกว้างเท่ากัน แท่งจึงเริ่มตรงแนวเดียวกันทุกหน้า
-LABEL_COL_PX = 150
-_LABEL_MAX_CHARS = 22
+LABEL_COL_PX = 168
+_LABEL_MAX_CHARS = 26
 
 
 def _money_axis(fig: go.Figure, axis: str = "y") -> None:
@@ -47,7 +47,9 @@ def _h_bar_layout(fig: go.Figure, height: int) -> None:
     fig.update_layout(margin=dict(l=LABEL_COL_PX, r=16, t=14, b=14))
     fig.update_yaxes(automargin=False, autorange="reversed",
                      tickfont=dict(color=INK["primary"], size=12))
-    fig.update_traces(cliponaxis=False)
+    fig.update_traces(cliponaxis=False, textposition="auto",
+                      insidetextfont=dict(color="#FFFFFF", size=12),
+                      outsidetextfont=dict(color=INK["primary"], size=12))
 
 
 
@@ -107,7 +109,7 @@ def channel_bars(split: pd.DataFrame, labels: dict[str, str]) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=58 * max(len(split), 2) + 40)
-    fig.update_xaxes(visible=False, range=[0, split["revenue"].max() * 1.55 if len(split) else 1])
+    fig.update_xaxes(visible=False, range=[0, split["revenue"].max() * 1.12 if len(split) else 1])
     return fig
 
 
@@ -117,7 +119,7 @@ def month_bars(monthly: pd.DataFrame) -> go.Figure:
     เดือนที่ยังไม่จบจะถูกทำให้จาง และเปอร์เซ็นต์ของเดือนนั้นคือการเทียบ "วันเท่ากัน"
     ไม่ใช่ครึ่งเดือนเทียบเดือนเต็ม ซึ่งจะขึ้นว่ายอดตกฮวบทั้งที่ยอดกำลังขึ้น
     """
-    labels = [fmt.thai_month(p).replace(" ", "<br>") for p in monthly["month"]]
+    labels = [fmt.thai_month(p) for p in monthly["month"]]
     # จางไว้ทั้งเดือนที่ยังไม่จบ และเดือนแรกที่ข้อมูลไม่ครบเดือน — ทั้งสองแบบเทียบตรง ๆ ไม่ได้
     col = "incomplete" if "incomplete" in monthly else "partial"
     partial = list(monthly[col]) if col in monthly else [False] * len(monthly)
@@ -126,7 +128,7 @@ def month_bars(monthly: pd.DataFrame) -> go.Figure:
     texts, hover = [], []
     for lab, rev, mom, part in zip(labels, monthly["revenue"], monthly["mom"], partial):
         texts.append(fmt.pct(mom, sign=True) if pd.notna(mom) else "")
-        line = f"{lab.replace('<br>', ' ')}<br>ยอดขาย {fmt.baht(rev)}"
+        line = f"{lab}<br>ยอดขาย {fmt.baht(rev)}"
         if pd.notna(mom):
             line += f"<br>เทียบเดือนก่อน {fmt.pct(mom, sign=True)}"
         if part:
@@ -142,7 +144,9 @@ def month_bars(monthly: pd.DataFrame) -> go.Figure:
     fig.update_layout(**plotly_layout(height=320))
     _money_axis(fig)
     fig.update_yaxes(range=[0, float(monthly["revenue"].max()) * 1.22 if len(monthly) else 1])
-    fig.update_xaxes(tickangle=0, tickfont=dict(size=12, color=INK["primary"]))
+    # ไม่ล็อกมุมป้าย จอแคบ Plotly จะเอียงให้เอง ป้ายเดือนจึงไม่ทับกันบนมือถือ
+    fig.update_xaxes(tickfont=dict(size=12, color=INK["primary"]),
+                     range=[-0.7, len(labels) - 0.3] if len(labels) else None)
     return fig
 
 
@@ -223,7 +227,7 @@ def top_product_bars(top: pd.DataFrame) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=46 * max(len(top), 3) + 40)
-    fig.update_xaxes(visible=False, range=[0, top["revenue"].max() * 1.55 if len(top) else 1])
+    fig.update_xaxes(visible=False, range=[0, top["revenue"].max() * 1.12 if len(top) else 1])
     return fig
 
 
@@ -266,7 +270,7 @@ def category_bars(mix: pd.DataFrame) -> go.Figure:
         hovertemplate=_HOVER_BAHT,
     ))
     _h_bar_layout(fig, height=38 * max(len(d), 3) + 40)
-    fig.update_xaxes(visible=False, range=[0, d["revenue"].max() * 1.55 if len(d) else 1])
+    fig.update_xaxes(visible=False, range=[0, d["revenue"].max() * 1.12 if len(d) else 1])
     return fig
 
 
@@ -307,6 +311,7 @@ def heatmap(pivot: pd.DataFrame) -> go.Figure:
         xgap=2, ygap=2,
     ))
     fig.update_layout(**plotly_layout(height=320))
+    fig.update_layout(margin=dict(l=14, r=86, t=16, b=30))   # เผื่อที่ให้ตัวเลขข้างแถบสี
     fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK["primary"]))
     fig.update_xaxes(tickmode="array", tickvals=hours[::2], ticktext=hours[::2])
     return fig

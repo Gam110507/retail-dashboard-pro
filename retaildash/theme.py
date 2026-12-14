@@ -139,7 +139,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
   font-size: 38px; font-weight: 800; color: %(primary)s; line-height: 1.1;
   font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere;
 }
-.rd-kpi-value.is-text { font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.rd-kpi-value.is-text { font-size: 27px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
 .rd-kpi-meta {
   font-size: 12.5px; color: %(secondary)s; margin-top: auto; padding-top: 10px;
   font-variant-numeric: tabular-nums;
@@ -169,6 +169,10 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 /* กราฟสูงเท่าที่ Plotly กำหนด ถ้าแผ่นรองตัดขอบ ป้ายแกนล่างจะหาย */
 [data-testid="stPlotlyChart"] > div { width: 100%% !important; }
 [data-testid="stPlotlyChart"] .js-plotly-plot .plotly .modebar { display: none !important; }
+/* อยู่ในกล่องพับอยู่แล้ว ไม่ต้องมีแผ่นรองซ้อนอีกชั้น */
+[data-testid="stExpander"] [data-testid="stPlotlyChart"] {
+  background: transparent; box-shadow: none; border-radius: 0;
+}
 
 /* ---------- กล่องเนื้อหา ---------- */
 /* กราฟไม่มีกรอบ วางบนพื้นหน้าโดยตรง การ์ดมีเฉพาะแถวตัวเลขบนสุดเท่านั้น */
@@ -355,6 +359,18 @@ section[data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }
 .rd-side-label { font-size: 11.5px; font-weight: 600; color: %(secondary)s; letter-spacing: .06em;
   text-transform: uppercase; margin: 22px 0 6px; }
 section[data-testid="stSidebar"] hr { margin: 18px 0; border-color: %(border)s; }
+/* ช่วงข้อมูลท้ายเมนู เป็นการ์ดเล็ก ๆ เหมือนการ์ดอื่นในแอป ไม่ใช่ข้อความเทาลอย ๆ */
+.rd-side-card {
+  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_control)s;
+  padding: 10px 12px; margin-top: 4px;
+}
+.rd-side-card .rd-side-card-label {
+  font-size: 11px; font-weight: 600; color: %(secondary)s; letter-spacing: .06em;
+  text-transform: uppercase; margin-bottom: 3px;
+}
+.rd-side-card .rd-side-card-value {
+  font-size: 13px; font-weight: 600; color: %(primary)s; line-height: 1.35;
+}
 
 section[data-testid="stSidebar"] div[role="radiogroup"] { gap: 2px; }
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"] {
@@ -381,7 +397,7 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-sub { font-size: 13px; margin-bottom: 18px; }
   .rd-kpi { padding: 16px; }
   .rd-kpi-value { font-size: 26px; }
-  .rd-kpi-value.is-text { font-size: 16px; }
+  .rd-kpi-value.is-text { font-size: 19px; }
   .rd-kpi-label { font-size: 12px; }
   .rd-kpi-delta, .rd-kpi-meta { font-size: 11.5px; }
   /* การ์ดแคบ ป้ายกับคำกำกับวางซ้อนบรรทัด ไม่บีบจนตัวเลขตกบรรทัด */

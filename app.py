@@ -75,13 +75,29 @@ def scroll_to_top_on_page_change(page: str) -> None:
         """
 <script>
 const doc = window.parent.document;
-doc.querySelector('section.main, .stMain')?.scrollTo({top: 0, behavior: 'instant'});
-window.parent.scrollTo({top: 0, behavior: 'instant'});
+// เนื้อหาหน้าใหม่ทยอยวาด ถ้าเลื่อนครั้งเดียวบางทีเบราว์เซอร์เลื่อนกลับลงไปที่เดิม
+// จึงสั่งซ้ำอีกสองสามจังหวะจนกว่าหน้าจะวาดเสร็จ
+const toTop = () => {
+  doc.querySelector('section.main, .stMain')?.scrollTo({top: 0, behavior: 'instant'});
+  doc.querySelector('[data-testid="stAppViewContainer"] > .main')?.scrollTo({top: 0, behavior: 'instant'});
+  window.parent.scrollTo({top: 0, behavior: 'instant'});
+  doc.documentElement.scrollTop = 0;
+  doc.body.scrollTop = 0;
+};
+toTop();
+[60, 250, 600, 1200].forEach(ms => setTimeout(toTop, ms));
 if (window.parent.innerWidth < 768) {
   // บนมือถือเมนูทับเนื้อหาทั้งจอ เลือกหน้าแล้วต้องพับเองไม่งั้นต้องกดปิดทุกครั้ง
-  const close = doc.querySelector('[data-testid="stSidebarCollapseButton"] button')
+  // ปุ่มพับเมนูอาจยังวาดไม่เสร็จตอนสคริปต์ทำงาน จึงลองซ้ำสองสามจังหวะ
+  const closeMenu = () => {
+    const sb = doc.querySelector('[data-testid="stSidebar"]');
+    if (!sb || sb.getAttribute('aria-expanded') === 'false' || sb.offsetWidth < 50) return true;
+    const btn = doc.querySelector('[data-testid="stSidebarCollapseButton"] button')
              || doc.querySelector('[data-testid="stSidebarCollapseButton"]');
-  close?.click();
+    btn?.click();
+    return false;
+  };
+  if (!closeMenu()) [120, 400, 900].forEach(ms => setTimeout(closeMenu, ms));
 }
 </script>
         """,
@@ -223,7 +239,12 @@ def sidebar(full: pd.DataFrame):
                                     disabled=whole_shop)
 
         st.divider()
-        st.caption(f"ข้อมูล {fmt.thai_date(data_min)} – {fmt.thai_date(data_max)}")
+        st.markdown(
+            '<div class="rd-side-card">'
+            '<div class="rd-side-card-label">ช่วงข้อมูล</div>'
+            f'<div class="rd-side-card-value">{fmt.thai_date(data_min)} – '
+            f'{fmt.thai_date(data_max)}</div></div>',
+            unsafe_allow_html=True)
 
         label = f"{fmt.thai_date(start)} – {fmt.thai_date(end)} · {(end - start).days + 1} วัน"
         return page, start, end, channels or all_channels, categories, label
