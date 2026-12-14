@@ -179,7 +179,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
   font-size: 14px; font-weight: 500; color: %(secondary)s; padding: 12px 0 !important;
 }
 [data-testid="stExpander"] summary:hover { color: %(accent)s; }
-[data-testid="stExpander"] [data-testid="stExpanderDetails"] { padding: 0 0 12px !important; }
+/* เนื้อในกล่องพับ — ต้องมีระยะหายใจใต้เส้นหัวข้อ ไม่ใช่ชิดขอบบน */
+[data-testid="stExpander"] [data-testid="stExpanderDetails"] { padding: 16px 0 18px !important; }
 
 /* ---------- ปุ่มและอินพุต ---------- */
 .stButton > button {
