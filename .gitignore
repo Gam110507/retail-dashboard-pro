@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 .omc/
 .pytest_cache/
+
+# ตั้งค่าเครื่องมือส่วนตัว ไม่ต้องอยู่ในรีโป
+.claude/
