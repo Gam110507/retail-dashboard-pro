@@ -230,12 +230,7 @@ label, .stRadio label p, .stSelectbox label p { font-size: 13px !important; colo
 
 .rd-kpis-narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 620px; }
 
-/* กล่องโลโก้และชื่อร้าน — ให้มีกรอบจริง จะได้เห็นว่าของทั้งหมดอยู่ในกล่องเดียวกัน */
-.st-key-rd_shop_box {
-  background: %(surface)s !important; border: 1px solid %(border)s !important;
-  border-radius: %(radius_card)s !important; padding: 20px 22px 16px !important;
-  max-width: 720px;
-}
+/* กล่องโลโก้และชื่อร้าน — เป็นเนื้อของกล่องพับตรง ๆ ขอบซ้ายตรงกับช่องอัปโหลดด้านบน */
 .st-key-rd_logo_upload [data-testid="stFileUploader"] section { padding: 10px 14px; }
 /* กฎ .stForm ด้านบนตั้งไว้สำหรับหน้าใส่รหัสผ่าน ฟอร์มในกล่องนี้ต้องเต็มความกว้าง */
 .st-key-rd_shop_box .stForm { max-width: none !important; margin: 0 !important; }
