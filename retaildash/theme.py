@@ -109,20 +109,47 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 .rd-caption { margin: -6px 0 0; }
 
 /* ---------- การ์ดตัวเลข ---------- */
-.rd-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+.rd-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px;
+  align-items: stretch;      /* การ์ดในแถวเดียวกันสูงเท่ากันเสมอ */
+}
 .rd-kpi {
-  background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
-  box-shadow: %(shadow)s; padding: 20px 22px; min-width: 0;
+  background: %(surface)s; border: 1px solid %(border)s; border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(23,25,35,.05), 0 8px 20px -12px rgba(23,25,35,.18);
+  padding: 20px 22px 18px; min-width: 0;
+  display: flex; flex-direction: column;   /* ลูกศร/คำกำกับไปอยู่ล่างสุดเสมอ */
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+/* ชี้แล้วยกขึ้นนิดเดียว — เฉพาะเครื่องที่มีเมาส์ จอสัมผัสไม่ต้อง */
+@media (hover: hover) {
+  .rd-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px rgba(23,25,35,.06), 0 14px 26px -14px rgba(23,25,35,.26);
+  }
 }
 /* ไม่มีการ์ดสีพิเศษ — ความสำคัญบอกด้วยลำดับและขนาด ไม่ใช่พื้นสี */
-.rd-kpi-label { font-size: 13px; font-weight: 500; color: %(secondary)s; margin-bottom: 6px; }
-.rd-kpi-value {
-  font-size: 34px; font-weight: 700; color: %(primary)s; line-height: 1.15;
-  font-variant-numeric: tabular-nums; letter-spacing: -.02em; overflow-wrap: anywhere;
+.rd-kpi-label {
+  font-size: 12.5px; font-weight: 500; color: %(secondary)s; margin-bottom: 8px;
+  letter-spacing: .01em;
 }
-.rd-kpi-value.is-text { font-size: 22px; line-height: 1.3; letter-spacing: 0; }
-.rd-kpi-meta { font-size: 12.5px; color: %(secondary)s; margin-top: 8px; font-variant-numeric: tabular-nums; }
-.rd-kpi-delta { font-size: 13px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.rd-kpi-value {
+  font-size: 38px; font-weight: 800; color: %(primary)s; line-height: 1.1;
+  font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+.rd-kpi-value.is-text { font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.rd-kpi-meta {
+  font-size: 12.5px; color: %(secondary)s; margin-top: auto; padding-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+/* ลูกศรขึ้นลงอยู่ในป้ายกลม ๆ อ่านเป็นก้อนเดียว ไม่ใช่ตัวหนังสือลอย */
+.rd-kpi-delta {
+  font-size: 12.5px; font-weight: 700; margin-top: auto; padding-top: 12px;
+  font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px;
+}
+.rd-kpi-delta b {
+  display: inline-flex; align-items: center; gap: 3px; font-weight: 700;
+  background: %(page)s; border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+}
 .rd-kpi-delta span { font-weight: 400; color: %(secondary)s; }
 
 /* ---------- กล่องเนื้อหา ---------- */
@@ -324,6 +351,8 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpi-value.is-text { font-size: 16px; }
   .rd-kpi-label { font-size: 12px; }
   .rd-kpi-delta, .rd-kpi-meta { font-size: 11.5px; }
+  /* การ์ดแคบ ป้ายกับคำกำกับวางซ้อนบรรทัด ไม่บีบจนตัวเลขตกบรรทัด */
+  .rd-kpi-delta { flex-direction: column; align-items: flex-start; gap: 5px; padding-top: 10px; }
   /* 2x2 — เห็นการ์ดครบในจอเดียว ไม่ต้องเลื่อนผ่าน 6 ใบกว่าจะถึงกราฟ */
   .rd-kpis, .rd-kpis-narrow { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* เหลือใบเดียวบรรทัดสุดท้าย ให้กินเต็มความกว้าง ไม่ใช่ลอยอยู่ครึ่งเดียว */

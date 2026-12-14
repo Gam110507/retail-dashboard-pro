@@ -41,6 +41,7 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
         ui.Kpi("ยอดเฉลี่ยต่อบิล", fmt.baht(k["basket"]), delta.get("basket"), f"เทียบ {span} วันก่อน"),
     ])
     if mtd and mtd["mom"] is not None:
+        ui.spacer(8)    # การ์ดมีเงาแล้ว คำกำกับต้องไม่ชิดขอบล่างการ์ด
         word = "มากกว่า" if mtd["mom"] >= 0 else "น้อยกว่า"
         ui.caption(f'เดือนนี้ {mtd["days_elapsed"]} วันแรก ขายได้{word}เดือนก่อนช่วงเดียวกัน '
                    f'{fmt.pct(abs(mtd["mom"]))}')

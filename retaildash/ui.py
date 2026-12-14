@@ -92,8 +92,9 @@ def _kpi_html(card: Kpi) -> str:
         color = INK["secondary"] if card.quiet_delta else (
             DIRECTION["up"] if good else DIRECTION["down"])
         arrow = "↑" if up else "↓"
-        body += (f'<div class="rd-kpi-delta" style="color:{color}">{arrow} {fmt.pct(abs(card.delta))}'
-                 + (f' <span>{html.escape(card.note)}</span>' if card.note else "") + "</div>")
+        body += (f'<div class="rd-kpi-delta"><b style="color:{color}">{arrow} '
+                 f'{fmt.pct(abs(card.delta))}</b>'
+                 + (f'<span>{html.escape(card.note)}</span>' if card.note else "") + "</div>")
     elif card.note:
         body += f'<div class="rd-kpi-meta">{html.escape(card.note)}</div>'
     return f'<div class="rd-kpi">{body}</div>'
