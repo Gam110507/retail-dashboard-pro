@@ -50,3 +50,9 @@ def test_factor_bars_keep_real_negative_effects() -> None:
     assert "วันพฤหัสบดี" in fig.data[0].y
     assert -5 < fig.layout.xaxis.range[0] < -3.9      # เว้นเท่าที่แท่งลบใช้จริง
     assert [a.text for a in fig.layout.annotations] == ["-3.9%"]
+
+
+def test_factor_bar_labels_never_rotate() -> None:
+    fig = charts.factor_bars(_factors(วันโปร=1.18, สงกรานต์=0.094, วันศุกร์=0.081))
+    assert fig.data[0].textangle == 0
+    assert list(fig.data[0].textposition) == ["outside", "outside", "inside"]

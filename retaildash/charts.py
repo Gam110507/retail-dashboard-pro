@@ -378,6 +378,8 @@ def backtest_chart(detail: pd.DataFrame) -> go.Figure:
 
 #: ปัจจัยที่มีผลน้อยกว่านี้ไม่แสดง แท่งสั้นจนมองไม่เห็น ดูเหมือนข้อมูลหาย
 MIN_FACTOR_EFFECT = 0.02
+#: แท่งยาวอย่างน้อยเท่านี้ของแกน ตัวเลขถึงวางในแท่งได้พอดีแม้บนมือถือ
+_INSIDE_LABEL_SHARE = 0.3
 
 
 def factor_bars(coefs: pd.DataFrame, top_n: int = 9) -> go.Figure:
@@ -406,5 +408,10 @@ def factor_bars(coefs: pd.DataFrame, top_n: int = 9) -> go.Figure:
     low = min(0.0, float(values.min())) if len(d) else 0.0
     high = max(0.0, float(values.max())) if len(d) else 1.0
     # ค่าลบยาวกว่าค่าบวกมาก ต้องเหลือที่ฝั่งขวาไว้ให้ตัวเลข
-    fig.update_xaxes(visible=False, range=[low * 1.05, max(high * 1.05, -low * 0.5) or 1])
+    right = max(high * 1.05, -low * 0.5) or 1
+    fig.update_xaxes(visible=False, range=[low * 1.05, right])
+    # กำหนดเองทีละแท่ง ถ้าปล่อย auto Plotly จะหมุนตัวเลขตั้งขึ้นเพื่อยัดลงแท่งสั้น
+    span = right - low * 1.05
+    fig.update_traces(textangle=0, textposition=[
+        "inside" if v / span >= _INSIDE_LABEL_SHARE else "outside" for v in values])
     return fig
