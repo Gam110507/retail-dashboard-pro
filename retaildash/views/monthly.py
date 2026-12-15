@@ -36,8 +36,12 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
 
     ui.section("ยอดขายรายเดือน")
     shown_months = monthly.tail(13)
-    st.plotly_chart(charts.month_bars(shown_months),
-                    use_container_width=True, config=charts.PLOTLY_CONFIG)
+    # วาดสองแบบแล้วให้ CSS เลือกโชว์ตามที่ว่าง เพราะฝั่งเซิร์ฟเวอร์ไม่รู้ความกว้างจอ
+    with st.container(key="month_chart"):
+        st.plotly_chart(charts.month_bars(shown_months), key="month_chart_wide",
+                        use_container_width=True, config=charts.PLOTLY_CONFIG)
+        st.plotly_chart(charts.month_bars(shown_months, narrow=True), key="month_chart_narrow",
+                        use_container_width=True, config=charts.PLOTLY_CONFIG)
     ui.caption("ตัวเลขบนแท่ง = เพิ่มหรือลดจากเดือนก่อน · "
                "แท่งสีจาง = เดือนที่ยังไม่ครบเดือน จึงเทียบตรง ๆ กับเดือนอื่นไม่ได้")
 

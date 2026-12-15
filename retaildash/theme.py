@@ -257,6 +257,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-table td.down { color: %(down)s; font-weight: 600; }
 /* คอลัมน์ชื่อสินค้ายาว ๆ ให้ตัดบรรทัดได้ ไม่ดันตารางจนล้นจอ */
 .rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 100px; }
+.rd-table td.wrap { white-space: normal; }
 /* คอลัมน์อันดับมีแค่เลขหนึ่งถึงสองหลัก บีบให้แคบ ชื่อสินค้ากับยอดขายจะได้เข้าจอมือถือ */
 .rd-table td.tight, .rd-table th.tight,
 .rd-table td.tight:first-child, .rd-table th.tight:first-child {
@@ -415,10 +416,43 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
 }
 
 /* จอแท็บเล็ต (หรือจอคอมที่เปิดเมนูข้างค้างไว้) เนื้อที่เหลือแคบ
-   คอลัมน์ที่แคบกว่า 320px ให้ตกลงมาเรียงบนล่างแทน ตารางจะได้ไม่ต้องเลื่อนซ้ายขวา */
+   คอลัมน์ที่แคบกว่า 320px ให้เรียงบนล่างแทน ตารางจะได้ไม่ต้องเลื่อนซ้ายขวา
+   แถวที่มีช่องเลือกไม่นับ ไม่งั้นช่องเลือกจะยืดเต็มจอ */
 @media (max-width: 1100px) {
-  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
-  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { flex: 1 1 320px; min-width: min(100%%, 320px); }
+  [data-testid="stHorizontalBlock"]:not(:has([data-testid="stSelectbox"])) { flex-wrap: wrap; }
+  [data-testid="stHorizontalBlock"]:not(:has([data-testid="stSelectbox"])) > [data-testid="stColumn"] {
+    flex: 1 1 320px; min-width: min(100%%, 320px);
+  }
+  /* คอลัมน์ว่างที่ใส่ไว้กันช่องเลือกยืดบนจอคอม บนจอแคบกินที่เปล่า ๆ */
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:has([data-testid="stElementContainer"])) { display: none; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has([data-testid="stSelectbox"]) { flex: 0 0 220px; min-width: 0; }
+}
+
+/* การ์ดตัวเลขจัดตามที่ว่างจริง ไม่ใช่ความกว้างจอ เพราะเมนูข้างเปิดหรือปิดก็ได้
+   สามใบอยู่แถวเดียวเสมอ สี่ใบเป็น 2x2 ไม่มีใบไหนตกไปอยู่แถวล่างใบเดียว */
+[data-testid="stMarkdownContainer"]:has(> .rd-kpis) { container: rd-kpi-row / inline-size; }
+@media (min-width: 641px) {
+  @container rd-kpi-row (max-width: 808px) {
+    .rd-kpis:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container rd-kpi-row (max-width: 602px) {
+    .rd-kpis:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .rd-kpis:has(> :nth-child(3):last-child) > .rd-kpi { padding: 16px 12px 14px; }
+    .rd-kpis:has(> :nth-child(3):last-child) .rd-kpi-value { font-size: 18px; }
+    .rd-kpis:has(> :nth-child(3):last-child) .rd-kpi-value.is-text { font-size: 16px; }
+    .rd-kpis:has(> :nth-child(3):last-child) .rd-kpi-delta { flex-direction: column; align-items: flex-start; gap: 5px; }
+  }
+}
+
+/* กราฟรายเดือนมีสองแบบ ตัวเลขแนวนอนกับแนวตั้ง โชว์แบบที่พอดีกับที่ว่าง
+   ซ่อนด้วย visibility ไม่ใช่ display กราฟจะได้รู้ความกว้างจริงตลอดและไม่เพี้ยนตอนสลับ */
+.st-key-month_chart { container: rd-month / inline-size; position: relative; }
+.st-key-month_chart_narrow { position: absolute !important; left: 0; right: 0; top: 0; visibility: hidden; }
+@container rd-month (max-width: 660px) {
+  .st-key-month_chart_narrow { position: static !important; visibility: visible; }
+  .st-key-month_chart_wide { position: absolute !important; left: 0; right: 0; top: 0; visibility: hidden; }
 }
 
 /* ---------- มือถือ ---------- */
@@ -446,6 +480,8 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-section { font-size: 16px; margin: 28px 0 12px; }
   .rd-table { font-size: 12.5px; }
   .rd-table th, .rd-table td { padding: 8px 10px; }
+  .rd-table:has(td.wrap) th, .rd-table:has(td.wrap) td { padding: 8px 6px; }
+  .rd-table:has(td.wrap) td:first-child, .rd-table:has(td.wrap) th:first-child { min-width: 0; }
   /* จอแคบ เอาคอลัมน์รองออกก่อน เหลือตัวที่ต้องใช้ตัดสินใจ */
   .rd-table .hide-sm { display: none; }
   .rd-note { font-size: 13px; margin-bottom: 14px; }
@@ -453,6 +489,10 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   div[data-testid="stVerticalBlockBorderWrapper"] > div > div[data-testid="stVerticalBlock"] {
     padding: 14px 12px 10px;
   }
+}
+/* มือถือจอเล็กมาก บีบระยะในช่องตาราง คอลัมน์ท้ายจะได้ไม่หลุดจอ */
+@media (max-width: 380px) {
+  .rd-table th, .rd-table td { padding: 8px 6px; }
 }
 </style>
 """ % {

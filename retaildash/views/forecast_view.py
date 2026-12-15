@@ -82,9 +82,11 @@ def render(full: pd.DataFrame, horizon_default: int = 30) -> None:
         model = fc_mod.fit(daily, lam=bt.best_lam)
         st.plotly_chart(charts.factor_bars(_readable_factors(model.coefficients())),
                         use_container_width=True, config=charts.PLOTLY_CONFIG)
-        ui.caption("วันที่มีปัจจัยนี้ ยอดต่างจากวันปกติกี่เปอร์เซ็นต์ · คิดทีละปัจจัย "
-                   "หลังหักผลของเดือนและเทศกาลออกแล้ว ตัวเลขจึงไม่เท่ากับหน้า วันเวลาขายดี "
-                   "ที่ดูยอดรวมตรง ๆ")
+        # ในโมเดล วันในสัปดาห์ใช้วันจันทร์เป็นฐาน ส่วนโปรและเทศกาลเทียบกับวันที่ไม่มีเหตุนั้น
+        ui.caption("วันโปร วันเงินเดือนออก และเทศกาล เทียบกับวันปกติในเดือนเดียวกัน · "
+                   "วันในสัปดาห์ เช่น วันเสาร์ เทียบกับวันจันทร์ · "
+                   "ตัวเลขจึงไม่เท่ากับหน้าวันเวลาขายดี ที่ดูยอดรวมตรง ๆ · "
+                   "ไม่แสดงปัจจัยที่มีผลไม่ถึง 2%")
     with right:
         ui.section(f"คาดว่าสินค้าไหนจะขายได้กี่ชิ้น ใน {horizon} วัน")
         by_product = fc_mod.expected_units_by_product(full, fc, top_n=10)
@@ -169,7 +171,7 @@ def _readable_factors(coefs: pd.DataFrame) -> pd.DataFrame:
 
     เป็นการจัดการเฉพาะ "สิ่งที่เอามาแสดง" ไม่ได้แก้สูตรหรือโมเดล
     """
-    labels = {"แคมเปญเลขเบิ้ล": "วันโปรเลขเบิ้ล (11.11, 12.12)"}
+    labels = {"แคมเปญเลขเบิ้ล": "วันโปรเลขเบิ้ล"}
     out = coefs[~coefs["ปัจจัย"].astype(str).str.startswith(("แนวโน้ม", "ฤดูกาลปี_"))].copy()
     out["ปัจจัย"] = out["ปัจจัย"].map(lambda v: labels.get(v, v))
     return out.reset_index(drop=True)

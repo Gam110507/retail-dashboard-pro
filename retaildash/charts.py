@@ -113,8 +113,10 @@ def channel_bars(split: pd.DataFrame, labels: dict[str, str]) -> go.Figure:
     return fig
 
 
-def month_bars(monthly: pd.DataFrame) -> go.Figure:
+def month_bars(monthly: pd.DataFrame, narrow: bool = False) -> go.Figure:
     """ยอดรายเดือน พร้อมเปอร์เซ็นต์เทียบเดือนก่อนบนแท่ง
+
+    narrow=True สำหรับจอแคบ แท่งแคบกว่าตัวเลข จึงตั้งตัวเลขขึ้นแทนการย่อจนอ่านไม่ออก
 
     เดือนที่ยังไม่จบจะถูกทำให้จาง และเปอร์เซ็นต์ของเดือนนั้นคือการเทียบ "วันเท่ากัน"
     ไม่ใช่ครึ่งเดือนเทียบเดือนเต็ม ซึ่งจะขึ้นว่ายอดตกฮวบทั้งที่ยอดกำลังขึ้น
@@ -143,7 +145,10 @@ def month_bars(monthly: pd.DataFrame) -> go.Figure:
     ))
     fig.update_layout(**plotly_layout(height=320))
     _money_axis(fig)
-    fig.update_yaxes(range=[0, float(monthly["revenue"].max()) * 1.22 if len(monthly) else 1])
+    headroom = 1.36 if narrow else 1.22      # ตัวเลขแนวตั้งต้องการที่เหนือแท่งมากกว่า
+    fig.update_yaxes(range=[0, float(monthly["revenue"].max()) * headroom if len(monthly) else 1])
+    if narrow:
+        fig.update_traces(textangle=-90, constraintext="none")
     # ไม่ล็อกมุมป้าย จอแคบ Plotly จะเอียงให้เอง ป้ายเดือนจึงไม่ทับกันบนมือถือ
     fig.update_xaxes(tickfont=dict(size=12, color=INK["primary"]),
                      range=[-0.7, len(labels) - 0.3] if len(labels) else None)
@@ -371,21 +376,35 @@ def backtest_chart(detail: pd.DataFrame) -> go.Figure:
     return fig
 
 
+#: ปัจจัยที่มีผลน้อยกว่านี้ไม่แสดง แท่งสั้นจนมองไม่เห็น ดูเหมือนข้อมูลหาย
+MIN_FACTOR_EFFECT = 0.02
+
+
 def factor_bars(coefs: pd.DataFrame, top_n: int = 9) -> go.Figure:
-    """ปัจจัยที่ดันยอดขึ้น/ลงกี่เปอร์เซ็นต์ — บวกเป็นน้ำเงิน ลบเป็นส้ม พร้อมป้ายกำกับ"""
-    d = coefs.head(top_n).iloc[::-1]
+    """ปัจจัยที่ดันยอดขึ้น/ลงกี่เปอร์เซ็นต์ — แท่งเริ่มที่ 0 ชิดป้ายชื่อ เว้นฝั่งซ้ายเท่าที่ค่าลบใช้จริง"""
+    d = coefs.head(top_n)
+    d = d[d["ผลต่อยอดขาย"].abs() >= MIN_FACTOR_EFFECT].iloc[::-1]
     colors = [ACCENT if v >= 0 else NEUTRALS[0] for v in d["ผลต่อยอดขาย"]]
     fig = go.Figure(go.Bar(
         x=d["ผลต่อยอดขาย"] * 100, y=_short(d["ปัจจัย"]), orientation="h",
         marker=dict(color=colors, line=dict(color=INK["surface"], width=2)),
-        text=[fmt.pct(v, sign=True) for v in d["ผลต่อยอดขาย"]],
+        text=[fmt.pct(v, sign=True) if v >= 0 else "" for v in d["ผลต่อยอดขาย"]],
         textposition="outside", textfont=dict(color=INK["primary"], size=12),
         customdata=[f"{n}<br>ทำให้ยอดขายวันนั้นเปลี่ยน {fmt.pct(v, sign=True)}"
                     for n, v in zip(d["ปัจจัย"], d["ผลต่อยอดขาย"])],
         hovertemplate=_HOVER_BAHT,
     ))
-    m = float(np.abs(d["ผลต่อยอดขาย"] * 100).max() or 1)
     _h_bar_layout(fig, height=46 * len(d) + 40)
     fig.update_yaxes(autorange=True)   # เรียงจากน้อยไปมากไว้แล้ว ไม่ต้องกลับด้าน
-    fig.update_xaxes(visible=False, range=[min(-5, -m * 1.45), m * 1.7])
+    # ตัวเลขของค่าลบวางขวาเส้น 0 ฝั่งซ้ายจะได้ไม่ต้องเว้นที่ไว้ให้ตัวเลข
+    for name, v in zip(_short(d["ปัจจัย"]), d["ผลต่อยอดขาย"]):
+        if v < 0:
+            fig.add_annotation(x=0, y=name, text=fmt.pct(v, sign=True), showarrow=False,
+                               xanchor="left", xshift=4,
+                               font=dict(color=INK["primary"], size=12))
+    values = d["ผลต่อยอดขาย"] * 100
+    low = min(0.0, float(values.min())) if len(d) else 0.0
+    high = max(0.0, float(values.max())) if len(d) else 1.0
+    # ค่าลบยาวกว่าค่าบวกมาก ต้องเหลือที่ฝั่งขวาไว้ให้ตัวเลข
+    fig.update_xaxes(visible=False, range=[low * 1.05, max(high * 1.05, -low * 0.5) or 1])
     return fig

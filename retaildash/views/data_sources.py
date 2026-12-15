@@ -121,15 +121,19 @@ def render(full: pd.DataFrame) -> None:
                  .agg(แถว=("revenue", "size"), ยอด=("revenue", "sum"),
                       แรก=("order_date", "min"), ล่าสุด=("order_date", "max"))
                  .reset_index())
+        # วันกับเดือนติดกันเสมอ จอแคบตัดได้แค่ก่อนปี ไม่แตกเป็นสามบรรทัด
+        def day(d) -> str:
+            return fmt.thai_date(d).replace(" ", "\u00a0", 1)
+
         source_table = pd.DataFrame({
             "ร้าน": [CHANNEL_LABELS.get(c, c) for c in g["channel"]],
             "จำนวนรายการ": g["แถว"].map(lambda v: f"{v:,}"),
             "ยอดขายรวม": g["ยอด"].map(fmt.baht),
-            "ตั้งแต่": [fmt.thai_date(d) for d in g["แรก"]],
-            "ถึง": [fmt.thai_date(d) for d in g["ล่าสุด"]],
+            "ตั้งแต่": [day(d) for d in g["แรก"]],
+            "ถึง": [day(d) for d in g["ล่าสุด"]],
         })
-        st.dataframe(ui.style_numbers(source_table, right_cols=["จำนวนรายการ", "ยอดขายรวม"]),
-                     use_container_width=True, hide_index=True)
+        ui.table(source_table, right_cols=["จำนวนรายการ", "ยอดขายรวม"],
+                 wrap_cols=["ตั้งแต่", "ถึง"])
 
     with st.expander("รายละเอียดสำหรับผู้ดูแลระบบ"):
         t_files, t_clean, t_hist, t_tech = st.tabs(
