@@ -113,13 +113,14 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 
 /* ---------- การ์ดตัวเลข ---------- */
 .rd-kpis {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px;
   align-items: stretch;      /* การ์ดในแถวเดียวกันสูงเท่ากันเสมอ */
 }
 .rd-kpi {
   background: %(surface)s; border: 1px solid %(border)s; border-radius: %(radius_card)s;
   box-shadow: %(shadow)s;
   padding: 20px 22px 18px; min-width: 0;
+  container-type: inline-size;   /* ให้ตัวเลขย่อตามความกว้างของการ์ด ไม่ใช่ความกว้างจอ */
   display: flex; flex-direction: column;   /* ลูกศร/คำกำกับไปอยู่ล่างสุดเสมอ */
   transition: box-shadow .18s ease, transform .18s ease;
 }
@@ -137,9 +138,18 @@ section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] span {
 }
 .rd-kpi-value {
   font-size: 38px; font-weight: 800; color: %(primary)s; line-height: 1.1;
+  white-space: nowrap;   /* ตัวเลขเงินห้ามขึ้นบรรทัดใหม่กลางจำนวน */
   font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere;
 }
-.rd-kpi-value.is-text { font-size: 27px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.rd-kpi-value.is-text {
+  font-size: 27px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em;
+  white-space: normal;   /* ชื่อสินค้าหรือช่วงตัวเลขขึ้นบรรทัดใหม่ได้ */
+}
+/* การ์ดแคบลง (จอแท็บเล็ต หรือเปิดเมนูข้างค้างไว้) ตัวเลขย่อตามการ์ด จะได้ไม่ตกบรรทัดกลางจำนวน */
+@supports (font-size: 1cqi) {
+  .rd-kpi-value { font-size: clamp(21px, 13cqi, 38px); }
+  .rd-kpi-value.is-text { font-size: clamp(17px, 9cqi, 27px); }
+}
 .rd-kpi-meta {
   font-size: 12.5px; color: %(secondary)s; margin-top: auto; padding-top: 10px;
   font-variant-numeric: tabular-nums;
@@ -232,7 +242,9 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-table th {
   position: sticky; top: 0; z-index: 1; background: %(page)s;
   text-align: left; font-weight: 600; font-size: 12.5px; color: %(secondary)s;
-  padding: 10px 14px; border-bottom: 1px solid %(border)s; white-space: nowrap;
+  padding: 10px 14px; border-bottom: 1px solid %(border)s;
+  /* หัวตารางขึ้นสองบรรทัดได้ คอลัมน์จะได้ไม่กว้างตามความยาวของหัวข้อ */
+  white-space: normal;
 }
 .rd-table td {
   padding: 10px 14px; border-bottom: 1px solid %(border)s; color: %(primary)s;
@@ -244,7 +256,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .rd-table td.up { color: %(up)s; font-weight: 600; }
 .rd-table td.down { color: %(down)s; font-weight: 600; }
 /* คอลัมน์ชื่อสินค้ายาว ๆ ให้ตัดบรรทัดได้ ไม่ดันตารางจนล้นจอ */
-.rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 120px; }
+.rd-table td:first-child, .rd-table th:first-child { white-space: normal; min-width: 100px; }
 /* คอลัมน์อันดับมีแค่เลขหนึ่งถึงสองหลัก บีบให้แคบ ชื่อสินค้ากับยอดขายจะได้เข้าจอมือถือ */
 .rd-table td.tight, .rd-table th.tight,
 .rd-table td.tight:first-child, .rd-table th.tight:first-child {
@@ -395,6 +407,20 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   color: %(accent_ink)s !important; font-weight: 600;
 }
 
+/* ---------- แท็บเล็ต ---------- */
+/* แท็บเล็ตแนวตั้งที่เปิดเมนูข้างไว้ เนื้อที่เหลือราว 500px คอลัมน์รองในตารางซ่อนไว้ก่อน
+   เหมือนบนมือถือ ตารางจะได้ไม่ต้องเลื่อนซ้ายขวา (ตัวเลขครบอยู่ในไฟล์ที่ดาวน์โหลดได้) */
+@media (max-width: 900px) {
+  .rd-table .hide-sm { display: none; }
+}
+
+/* จอแท็บเล็ต (หรือจอคอมที่เปิดเมนูข้างค้างไว้) เนื้อที่เหลือแคบ
+   คอลัมน์ที่แคบกว่า 320px ให้ตกลงมาเรียงบนล่างแทน ตารางจะได้ไม่ต้องเลื่อนซ้ายขวา */
+@media (max-width: 1100px) {
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] { flex: 1 1 320px; min-width: min(100%%, 320px); }
+}
+
 /* ---------- มือถือ ---------- */
 @media (max-width: 640px) {
   .block-container { padding: 3.25rem 1rem 3rem; }   /* เว้นที่ให้ปุ่มเมนูลอยด้านบน */
@@ -403,6 +429,10 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
   .rd-kpi { padding: 16px; }
   .rd-kpi-value { font-size: 26px; }
   .rd-kpi-value.is-text { font-size: 19px; }
+  @supports (font-size: 1cqi) {
+    .rd-kpi-value { font-size: clamp(18px, 13cqi, 26px); }
+    .rd-kpi-value.is-text { font-size: clamp(16px, 9cqi, 19px); }
+  }
   .rd-kpi-label { font-size: 12px; }
   .rd-kpi-delta, .rd-kpi-meta { font-size: 11.5px; }
   /* การ์ดแคบ ป้ายกับคำกำกับวางซ้อนบรรทัด ไม่บีบจนตัวเลขตกบรรทัด */

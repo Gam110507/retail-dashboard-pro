@@ -69,10 +69,10 @@ def render(df: pd.DataFrame, full: pd.DataFrame, period_label: str) -> None:
 
     # เจ้าของร้านเปิดดูตารางนี้บ่อย จึงกางทุกเดือนไว้เลย ไม่ต้องกดอะไรก่อน
     part = shown
-    # ไม่จำกัดความสูง จะได้เห็นทุกเดือนรวดเดียว ไม่ต้องเลื่อนในตาราง
+    # เลื่อนดูในกล่อง เห็นครบทุกเดือนทุกช่อง โดยที่หน้าไม่ยาวจนดันของข้างล่างหายไป
     ui.table(part, right_cols=["ยอดขาย"],
              direction_cols=["เทียบเดือนก่อน", "เทียบปีก่อน"],
-             hide_on_phone=["เทียบปีก่อน"])   # จอแคบเอาคอลัมน์รองออก ตารางจะได้ไม่ล้นขอบ
+             max_height=460)
     st.download_button("ดาวน์โหลดตาราง (เปิดใน Excel ได้)",
                        shown.to_csv(index=False).encode("utf-8-sig"),
                        file_name="ยอดรายเดือน.csv", mime="text/csv", key="dl_monthly")
